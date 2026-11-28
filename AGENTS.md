@@ -25,6 +25,9 @@ Live site: https://sfutie4-ops.github.io/ring-brawlers/ — one HTML page plus a
 Output: `index.html` (~1 MB) and `a/<hash>.<ext>` files. **Both are generated and git-ignored: never edit them, never commit them.**
 `python3 build.py --single` makes an old-style one-file build (~70 MB) for offline use.
 
+How every asset works (sprite sheets, frame data, effects, arenas, gags, sound): `docs/ASSETS.md`. A small reference
+copy of the game for an AI chat (code, docs, all art as WebP, under 30 MB): `python3 scripts/make_reference_zip.py out.zip`.
+
 The page loads in two stages (see `menuArt()` / `fightArt()` in `game.js`): fighter sheets + arenas first (menu opens), everything else in the background. New art needed before the menu goes in `menuArt()`, art needed only in fights goes in `fightArt()` or loads on first use.
 
 ## Check your change
@@ -56,7 +59,7 @@ Also check phones: the game is played in landscape (about 915×412 CSS px); cont
 
 ## New art (designs, sprite sheets)
 
-New art arrives in `art-inbox/<kind>/…` with a same-name `.txt` note; folders, file names and the ChatGPT prompt are in `art-inbox/README.md`. Keep those names when the art moves into `assets/`/`addons/` (lowercase, hyphens, `-vN`). Uploads that don't follow the layout: ask the owner rather than guessing what they are.
+New art arrives in `art-inbox/<kind>/…` with a same-name `.txt` note; folders, file names and the ChatGPT prompt are in `art-inbox/README.md`. Keep those names when the art moves into `assets/`/`addons/` (lowercase, hyphens, `-vN`). The owner may also drop files loose in `art-inbox/` with any name and describe them in chat: move them into the right folder with the right name as part of wiring them in. Ask the owner only when you can't tell what a file is for.
 To wire it in: slice it into the existing formats (fighter looks: `assets/redraw/<name>.webp` + `.json`, frames with
 anchor `ax/ay` at the feet; gag clips: `addons/battlefield-antics/`; portraits: `assets/motion/lobby.webp`), hook it up in
 `build.py` / the JS, build, run the checks, and look at it on desktop and phone. Leave the original upload in the inbox

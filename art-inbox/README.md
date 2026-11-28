@@ -5,7 +5,11 @@ used by the game until someone wires it in: Claude Code or Codex slices the imag
 data into `assets/` or `addons/`, and adds it to the build. Upload on GitHub with **Add file → Upload
 files** into `art-inbox/`, or attach the file in a Codex / Claude Code task.
 
-Each upload = the image + a note with the same name (see below), in the folder for that kind of art.
+**The easy way: drop everything straight into `art-inbox/`** (no subfolder, any file name, no note needed):
+https://github.com/sfutie4-ops/ring-brawlers/upload/main/art-inbox — then tell the coding agent what it is
+(e.g. "new fighter called X, these are his sheet and portrait"). The agent moves the files into the folders below,
+renames them and wires them in. The folders, names and notes below are the tidy layout it sorts them into.
+
 
 ## Where things go
 
