@@ -1,0 +1,25 @@
+name: Build Android app
+on:
+  push:
+    branches: [eclipse-chess]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Build APK
+        run: VERSION_CODE=${{ github.run_number }} bash android/build.sh
+      - name: Publish APK to the site
+        run: |
+          git config user.name "Claude"
+          git config user.email "noreply@anthropic.com"
+          git add app/eclipse-chess.apk
+          git commit -m "Android app build ${{ github.run_number }}" || exit 0
+          git pull --rebase origin eclipse-chess
+          git push origin HEAD:eclipse-chess
