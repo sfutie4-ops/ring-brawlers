@@ -36,7 +36,7 @@ float size=mix(aS.x,aS.y,t);vec2 c=position.xy;
 if(aE.x>2.5&&aE.x<3.5){gl_Position=projectionMatrix*viewMatrix*vec4(p+vec3(c.x*size,0.0,c.y*size),1.0);}
 else{vec4 mv=viewMatrix*vec4(p,1.0);
  if(aE.x>0.5&&aE.x<1.5){vec3 vel=aV.xyz*exp(-k*age)-vec3(0.0,aS.w*age,0.0);vec2 d=(viewMatrix*vec4(vel,0.0)).xy;float sp=length(d);
-  d=sp>1e-4?d/sp:vec2(0.0,1.0);vec2 n=vec2(-d.y,d.x);mv.xy+=d*c.y*size*(1.0+aE.w*sp)+n*c.x*size*0.42;}
+  d=sp>1e-4?d/sp:vec2(0.0,1.0);vec2 n=vec2(-d.y,d.x);mv.xy+=d*c.y*size*(1.0+aE.w*min(sp,2.5)*0.6)+n*c.x*size*0.75;}
  else{float a=aE.y*age+aE.z*6.2832;float cs=cos(a),sn=sin(a);mv.xy+=vec2(c.x*cs-c.y*sn,c.x*sn+c.y*cs)*size;}
  gl_Position=projectionMatrix*mv;}
 float f=smoothstep(0.0,0.06,t)*(1.0-smoothstep(0.5,1.0,t));
@@ -45,7 +45,7 @@ vC=vec4(aC.rgb*uBoost,aC.a*f);}`;
   const PF = `varying vec2 vUv;varying vec4 vC;varying float vK;varying float vT;
 void main(){float r=length(vUv);float a;
 if(vK>2.5&&vK<3.5){float w=mix(0.12,0.4,vT);a=smoothstep(1.0,1.0-w*0.35,r)*smoothstep(1.0-w,1.0-w*0.4,r)+0.16*(1.0-r)*(1.0-vT);}
-else if(vK>0.5&&vK<1.5){a=(1.0-smoothstep(0.0,1.0,abs(vUv.x)))*(1.0-smoothstep(0.2,1.0,abs(vUv.y)));}
+else if(vK>0.5&&vK<1.5){float q=length(vUv*vec2(1.0,0.55));a=exp(-q*q*4.5)*0.9+exp(-q*q*18.0)*0.5;}
 else if(vK>1.5&&vK<2.5){a=smoothstep(1.0,0.0,r);a*=a;}
 else{a=exp(-r*r*5.0)*0.85+exp(-r*r*26.0)*0.6;a*=1.0-smoothstep(0.82,1.0,r);}
 a*=vC.a;if(a<0.004)discard;gl_FragColor=vec4(vC.rgb*a,a);
@@ -194,6 +194,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       life: rnd(1.2, 2.4), c: C(EMBER[i % 5]), s0: rnd(0.045, 0.085), s1: 0.01, drag: 1.4, grav: -0.15, k: 4 });
     ring(x, z, c1, 0.2, 1.8, 0.6, 1); ring(x, z, 0xfff1d6, 0.15, 1.15, 0.45, 0.7, 0.05); ring(x, z, c2, 0.1, 2.4, 0.9, 0.45, 0.12);
     dust(x, z, qty(12), 0x3b2a2e, 0.2, 0.55);
+    for (let i = 0; i < qty(14); i++) emit(SMK, { x: x + rnd(-0.25, 0.25), y: rnd(0.1, 0.4), z: z + rnd(-0.25, 0.25), vx: rnd(-0.3, 0.3), vy: rnd(0.35, 0.8), vz: rnd(-0.3, 0.3), life: rnd(1.4, 2.4), c: C(i % 3 ? 0x2a1e22 : 0x55403a), a: 0.5, s0: 0.15, s1: rnd(0.6, 0.95), drag: 1.2, grav: -0.1, k: 2, spin: rnd(-0.6, 0.6), delay: rnd(0, 0.15) });
     flash(x, 0.8, z, c1, 9, 0.6);
     shake(0.5);
     flt.vx += z * 0.08 + (Math.random() - 0.5) * 0.9; flt.vz -= x * 0.08 + (Math.random() - 0.5) * 0.9;
@@ -499,6 +500,8 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       const p = g.position;
       if (!f.tilt) { f.tilt = true; const d = dest.clone().sub(g.position); const L = d.length() || 1; flt.gx = -d.z / L * 0.09; flt.gz = d.x / L * 0.09; }
       if (!f.last || f.last.distanceToSquared(p) > 0.004) { trail(p, type); (f.last ||= p.clone()).copy(p); }
+      if (capture && !f.boom && Math.random() < 0.7) { const [c1, c2] = PAL[type] || PAL.p, th = Math.random() * 6.2832, r = rnd(0.2, 0.45);
+        emit(ADD, { x: p.x + Math.cos(th) * r, y: rnd(0.1, 0.7), z: p.z + Math.sin(th) * r, vx: -Math.cos(th) * 0.5, vy: rnd(0.3, 0.9), vz: -Math.sin(th) * 0.5, life: rnd(0.5, 0.9), c: C(Math.random() < 0.5 ? c1 : c2), s0: rnd(0.08, 0.14), s1: 0.01, drag: 1.5, k: 4 }); }
       if (g.footfall && g.footfall !== f.foot) { f.foot = g.footfall; dust(p.x, p.z, qty(3), 0xc9a27c, 0.09, 0.35); }
       if (capture && foe && !f.boom && (foe.breakup || !foe.visible || foe.scale.x < 0.55)) { f.boom = true; captureBurst(cap || dest, type, foe.userData?.t); }
       if (x >= 1 && !f.landed) {
