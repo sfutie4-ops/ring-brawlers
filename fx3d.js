@@ -8,7 +8,7 @@
   const PRESETS = {
     ultra: { dpr: 3, bloom: true, fx: 1, living: true, label: "Ultra" },
     high: { dpr: 2, bloom: true, fx: 0.85, living: true, label: "High" },
-    balanced: { dpr: 1.5, bloom: false, fx: 0.65, living: true, label: "Balanced" },
+    balanced: { dpr: 1.75, bloom: false, fx: 0.65, living: true, label: "Balanced" },
     battery: { dpr: 1.25, bloom: false, fx: 0.4, living: false, label: "Battery saver" }
   };
   const coarse = matchMedia("(pointer: coarse)").matches;
@@ -32,22 +32,24 @@ uniform float uTime;uniform float uBoost;uniform float uWind;varying vec2 vUv;va
 void main(){float age=uTime-aP.w;float t=age/max(aV.w,1e-3);vUv=position.xy;vK=aE.x;vT=t;
 if(age<0.0||t>=1.0){gl_Position=vec4(0.0,0.0,2.0,1.0);vC=vec4(0.0);return;}
 float k=aS.z;vec3 p=aP.xyz+(k>1e-3?aV.xyz*(1.0-exp(-k*age))/k:aV.xyz*age);p.y-=0.5*aS.w*age*age;
-if(aE.x>3.5){float w=age*0.35;p.x+=sin(uTime*0.6+aE.z*9.0+p.z*0.7)*w+uWind*age;p.z+=cos(uTime*0.5+aE.z*7.0+p.x*0.6)*w*0.6;}
+if(aE.x>3.5&&aE.x<4.5){float w=age*0.35;p.x+=sin(uTime*0.6+aE.z*9.0+p.z*0.7)*w+uWind*age;p.z+=cos(uTime*0.5+aE.z*7.0+p.x*0.6)*w*0.6;}
 float size=mix(aS.x,aS.y,t);vec2 c=position.xy;
 if(aE.x>2.5&&aE.x<3.5){gl_Position=projectionMatrix*viewMatrix*vec4(p+vec3(c.x*size,0.0,c.y*size),1.0);}
 else{vec4 mv=viewMatrix*vec4(p,1.0);
  if(aE.x>0.5&&aE.x<1.5){vec3 vel=aV.xyz*exp(-k*age)-vec3(0.0,aS.w*age,0.0);vec2 d=(viewMatrix*vec4(vel,0.0)).xy;float sp=length(d);
   d=sp>1e-4?d/sp:vec2(0.0,1.0);vec2 n=vec2(-d.y,d.x);mv.xy+=d*c.y*size*(1.0+aE.w*min(sp,2.5)*0.6)+n*c.x*size*0.75;}
- else{float a=aE.y*age+aE.z*6.2832;float cs=cos(a),sn=sin(a);mv.xy+=vec2(c.x*cs-c.y*sn,c.x*sn+c.y*cs)*size;}
+ else{float a=aE.x>5.5?sin(age*4.0+aE.z*6.0)*0.35:aE.y*age+aE.z*6.2832;float cs=cos(a),sn=sin(a);mv.xy+=vec2(c.x*cs-c.y*sn,c.x*sn+c.y*cs)*size;}
  gl_Position=projectionMatrix*mv;}
 float f=smoothstep(0.0,0.06,t)*(1.0-smoothstep(0.5,1.0,t));
-if(aE.x>3.5)f*=0.55+0.45*sin(uTime*(5.0+aE.z*7.0)+aE.z*31.0);
+if(aE.x>3.5&&aE.x<4.5)f*=0.55+0.45*sin(uTime*(5.0+aE.z*7.0)+aE.z*31.0);
 vC=vec4(aC.rgb*uBoost,aC.a*f);}`;
   const PF = `varying vec2 vUv;varying vec4 vC;varying float vK;varying float vT;
 void main(){float r=length(vUv);float a;
 if(vK>2.5&&vK<3.5){float w=mix(0.12,0.4,vT);a=smoothstep(1.0,1.0-w*0.35,r)*smoothstep(1.0-w,1.0-w*0.4,r)+0.16*(1.0-r)*(1.0-vT);}
 else if(vK>0.5&&vK<1.5){float q=length(vUv*vec2(1.0,0.55));a=exp(-q*q*4.5)*0.9+exp(-q*q*18.0)*0.5;}
 else if(vK>1.5&&vK<2.5){a=smoothstep(1.0,0.0,r);a*=a;}
+else if(vK>4.5&&vK<5.5){float an=atan(vUv.y,vUv.x)+1.5708;float e=0.42+0.3*pow(abs(cos(2.5*an)),3.0);a=smoothstep(e,e-0.12,r)+exp(-r*r*4.0)*0.35;}
+else if(vK>5.5){vec2 h=vec2(vUv.x,vUv.y+0.18)*1.35;float v=pow(h.x*h.x+h.y*h.y-1.0,3.0)-h.x*h.x*h.y*h.y*h.y;a=smoothstep(0.02,-0.06,v)+exp(-r*r*4.0)*0.3;}
 else{a=exp(-r*r*5.0)*0.85+exp(-r*r*26.0)*0.6;a*=1.0-smoothstep(0.82,1.0,r);}
 a*=vC.a;if(a<0.004)discard;gl_FragColor=vec4(vC.rgb*a,a);
 #include <colorspace_fragment>
@@ -190,6 +192,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     const [c1, c2] = PAL[type] || PAL.p;
     ring(pos.x, pos.z, c1, 0.18, heavy ? 1.05 : 0.8, 0.55, 0.9);
     ring(pos.x, pos.z, c2, 0.1, 0.55, 0.4, 0.6, 0.06);
+    cute(pos.x, 0.25, pos.z, qty(5), { speed: 1, hearts: 0.15 });
     dust(pos.x, pos.z, qty(heavy ? 10 : 6));
     sparks(pos.x, 0.05, pos.z, qty(heavy ? 14 : 8), [c1, c2], 1.6, 0.6, { up: 0.15, lift: 0.8, size: 0.06 });
     glow(pos.x, 0.12, pos.z, c2, 0.2, 0.7, 0.28, 0.6);
@@ -202,6 +205,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     glow(x, 0.3, z, c1, 0.2, 0.6, 0.4, 0.35);
     shockAt(x, z, 1);
     splash(x, z, c1, qty(28));
+    cute(x, 0.4, z, qty(18));
     sparks(x, 0.3, z, qty(46), [c1, c2, 0xffffff, v[1]], 3.4, 0.9, { up: 0.05, size: 0.085, str: 0.5 });
     sparks(x, 0.25, z, qty(22), [c2, 0xffe6a8], 1.4, 1.6, { up: 0.4, size: 0.055, grav: 1.2, drag: 1 });
     for (let i = 0; i < qty(24); i++) emit(ADD, { x: x + rnd(-0.3, 0.3), y: rnd(0.1, 0.5), z: z + rnd(-0.3, 0.3), vx: rnd(-0.4, 0.4), vy: rnd(0.3, 1.1), vz: rnd(-0.4, 0.4),
@@ -213,6 +217,12 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     shake(0.5);
     flt.vx += z * 0.08 + (Math.random() - 0.5) * 0.9; flt.vz -= x * 0.08 + (Math.random() - 0.5) * 0.9;
     for (let i = 0; i < qty(10); i++) { const th = Math.random() * 6.2832; emit(ADD, { x, y: 0.02, z, vx: Math.cos(th) * 2.6, vz: Math.sin(th) * 2.6, vy: 0.05, life: 0.5, c: C(c2), s0: 0.12, s1: 0.02, drag: 3, k: 1, str: 0.6 }); }
+  }
+  const CUTE = [0xff8fc7, 0xffd36e, 0x9be7ff, 0xc9a7ff, 0xfff1a8, 0xff9e9e];
+  function cute(x, y, z, n, opt = {}) { // pastel stars and hearts that pop up and float down
+    for (let i = 0; i < n; i++) { const th = Math.random() * 6.2832, sp = rnd(0.6, opt.speed ?? 2.2), heart = Math.random() < (opt.hearts ?? 0.35);
+      emit(ADD, { x, y, z, vx: Math.cos(th) * sp, vy: rnd(1.6, 3.4), vz: Math.sin(th) * sp, life: rnd(1, 1.7), c: C(heart ? (Math.random() < 0.6 ? 0xff8fc7 : 0xff9e9e) : CUTE[i % CUTE.length]),
+        s0: rnd(0.15, 0.25), s1: 0.07, grav: 3.6, drag: 1.6, k: heart ? 6 : 5, spin: rnd(-4, 4), delay: (opt.delay || 0) + Math.random() * 0.1 }); }
   }
   const sh = { x: 0.5, y: 0.5, t: 9, s: 0 };
   function shockAt(x, z, strength) { if (calm()) return; const v = new T.Vector3(x, 0.2 + A.board.position.y, z).project(A.camera); sh.x = (v.x + 1) / 2; sh.y = (v.y + 1) / 2; sh.t = 0; sh.s = strength; }
@@ -277,6 +287,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       glow(x, y, z, cols[0], 0.3, 1.3, 0.4, 0.9, d);
     }
     ring(w.x, w.z, 0xffd76b, 0.3, 3.4, 1.4, 0.9, 0.1);
+    for (let k = 0; k < 5; k++) cute(w.x + rnd(-2, 2), 0.5, w.z + rnd(-2, 2), qty(16), { delay: k * 0.3, hearts: 0.5 });
     flash(w.x, 1.2, w.z, 0xffd27a, 7, 1.4);
     shake(0.35);
     wake();
@@ -309,6 +320,8 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       emit(ADD, { x, y: over ? rnd(0.05, 0.4) : rnd(-1.4, 0.1), z, vx: rnd(-0.08, 0.08), vy: rnd(0.14, 0.38), vz: rnd(-0.08, 0.08),
         life: rnd(4.5, 8), c: C(EMBER[(Math.random() * 5) | 0]), a: over ? 0.55 : 0.9, s0: rnd(0.035, 0.07), s1: 0.01, drag: 0.15, grav: -0.02, k: 4 });
     }
+    st.twT = (st.twT || 0) + dt * 2.5 * P().fx;
+    while (st.twT > 1) { st.twT--; emit(ADD, { x: rnd(-4, 4), y: rnd(0.4, 1.6), z: rnd(-4, 4), vy: rnd(0.02, 0.1), life: rnd(1.5, 2.6), c: C(CUTE[(Math.random() * 6) | 0]), a: 0.8, s0: rnd(0.05, 0.09), s1: 0.01, k: 5, spin: rnd(-1, 1) }); }
     st.dripT = (st.dripT || 0) + dt * 6 * P().fx;
     while (st.dripT > 1) {
       st.dripT--;
@@ -354,7 +367,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       b.lift += ((isSel ? 1 : 0) - b.lift) * Math.min(1, dt * 10);
       const br = Math.sin(now * 1.7 + b.ph);
       root.scale.set(b.sx * (1 - 0.006 * br), b.sy * (1 + 0.016 * br + 0.05 * b.lift), b.sx * (1 - 0.006 * br));
-      root.position.y = b.py + b.lift * (0.07 + 0.022 * Math.sin(now * 4.6));
+      root.position.y = b.py + b.lift * (0.08 + 0.035 * Math.abs(Math.sin(now * 5.2)));
       idled.add(root);
       const sh = g.children[1];
       if (sh && sh.material?.transparent) { const k = 1 / (1 + 2.4 * b.lift * 0.07); sh.scale.set(k, k, k); }
@@ -594,6 +607,9 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (!f.last || f.last.distanceToSquared(p) > 0.004) { trail(p, type); (f.last ||= p.clone()).copy(p); }
       if (capture && !f.boom && Math.random() < 0.7) { const [c1, c2] = PAL[type] || PAL.p, th = Math.random() * 6.2832, r = rnd(0.2, 0.45);
         emit(ADD, { x: p.x + Math.cos(th) * r, y: rnd(0.1, 0.7), z: p.z + Math.sin(th) * r, vx: -Math.cos(th) * 0.5, vy: rnd(0.3, 0.9), vz: -Math.sin(th) * 0.5, life: rnd(0.5, 0.9), c: C(Math.random() < 0.5 ? c1 : c2), s0: rnd(0.08, 0.14), s1: 0.01, drag: 1.5, k: 4 }); }
+      const rt = g.rig?.root;
+      if (rt) { const bs = rt.userData.fx0 ??= { x: rt.scale.x, y: rt.scale.y }; const q = x > 0.82 ? Math.sin(Math.min(1, (x - 0.82) / 0.18) * Math.PI) : 0, st2 = x < 0.12 ? Math.sin(x / 0.12 * Math.PI) : 0;
+        rt.scale.set(bs.x * (1 + 0.16 * q - 0.06 * st2), bs.y * (1 - 0.2 * q + 0.12 * st2), bs.x * (1 + 0.16 * q - 0.06 * st2)); }
       if (g.footfall && g.footfall !== f.foot) { f.foot = g.footfall; dust(p.x, p.z, qty(3), 0xc9a27c, 0.09, 0.35); }
       if (capture && foe && !f.boom && (foe.breakup || !foe.visible || foe.scale.x < 0.55)) { f.boom = true; captureBurst(cap || dest, type, foe.userData?.t); signature(type, p, cap || dest); }
       if (x >= 1 && !f.landed) {
