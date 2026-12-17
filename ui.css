@@ -163,3 +163,9 @@ header nav button{min-width:44px;min-height:44px}
 #announcer.big.show{animation-duration:2.2s}
 @keyframes annIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(-6deg)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(2deg)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}100%{opacity:0;transform:translate(-50%,-58%) scale(1.1)}}
 .film #announcer{top:22%}
+#fxflash{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;mix-blend-mode:screen}
+#fxflash.on{animation:fxf .45s ease-out}
+@keyframes fxf{0%{opacity:.32}100%{opacity:0}}
+#finisher{position:fixed;left:50%;top:40%;z-index:7;pointer-events:none;opacity:0;white-space:nowrap;font:900 clamp(30px,9vw,84px)/1 Georgia,serif;letter-spacing:4px;color:#fff;transform:translate(-50%,-50%) skewX(-8deg);-webkit-text-stroke:2px #1a0505;text-shadow:0 0 18px var(--c),0 0 46px var(--c),0 6px 0 #2a0808,0 10px 18px #000}
+#finisher.on{animation:fin 2.2s cubic-bezier(.2,1.5,.3,1) forwards}
+@keyframes fin{0%{opacity:0;transform:translate(-50%,-50%) skewX(-8deg) scale(3);filter:blur(6px)}12%{opacity:1;transform:translate(-50%,-50%) skewX(-8deg) scale(.92);filter:blur(0)}18%{transform:translate(-50%,-50%) skewX(-8deg) scale(1.04)}24%,78%{transform:translate(-50%,-50%) skewX(-8deg) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) skewX(-8deg) scale(1.15);letter-spacing:12px}}

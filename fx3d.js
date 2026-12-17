@@ -22,7 +22,7 @@
 
   let A = null, T = null, ok = false, raw = null;
   let queue = [], dirty = true, running = false, lastTick = 0, lastFrame = 0, t0 = performance.now();
-  let now = 0, autoCap = 0, dyn = 1, bloomOff = false, attract = false, attractA = 0, flipped = false;
+  let now = performance.now() / 1000 - t0 / 1000, autoCap = 0, dyn = 1, bloomOff = false, attract = false, attractA = 0, flipped = false;
   let shakeAmt = 0, frames = 0, meterT = 0, meterEl = null, deltas = [], slowT = 0, fastT = 0, hz = 60;
   const st = { sel: null, check: null, mateKey: "", checkT: 0, emberT: 0 };
   const uTime = { value: 0 }, uBoost = { value: 1 }, uWind = { value: 0.12 }, uShock = { value: null };
@@ -348,6 +348,54 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     try { const s = window.ECGAME?.sound; if (s) { s(523, 784, 0.25, 0.05); setTimeout(() => s(659, 988, 0.3, 0.05), 110); if (big) setTimeout(() => s(784, 1318, 0.5, 0.06), 230); } } catch {}
   }
   const LAVA_Y = -3.2;
+  const FIN = { p: ["UNDERDOG UPPERCUT", "#ff7a2a"], n: ["THUNDER CHARGE", "#6affff"], b: ["DIVINE JUDGMENT", "#fff3b0"], r: ["SIEGE BREAKER", "#ff5a1f"], q: ["VOID COLLAPSE", "#d26bff"], k: ["ROYAL DECREE", "#ffd76b"] };
+  let finEl = null, flashEl = null, finT = 0;
+  function finisherUI(type, big) {
+    if (!finEl) { finEl = document.createElement("div"); finEl.id = "finisher"; flashEl = document.createElement("div"); flashEl.id = "fxflash"; document.body.append(flashEl, finEl); }
+    const [name, col] = FIN[type] || FIN.p;
+    flashEl.style.background = col; flashEl.classList.remove("on"); void flashEl.offsetWidth; flashEl.classList.add("on");
+    if (!big) return;
+    finEl.textContent = name; finEl.style.setProperty("--c", col); finEl.classList.remove("on"); void finEl.offsetWidth; finEl.classList.add("on");
+    clearTimeout(finT); finT = setTimeout(() => finEl.classList.remove("on"), 2300);
+    try { const s = window.ECGAME?.sound; s(110, 34, 0.9, 0.22, "sawtooth"); s(62, 26, 1.4, 0.25); setTimeout(() => s(880, 220, 0.5, 0.05, "triangle"), 60); } catch {}
+  }
+  function bolt(x0, y0, z0, x1, y1, z1, hex, delay, segs = 12, jit = 0.45) {
+    let px = x0, py = y0, pz = z0;
+    for (let i = 1; i <= segs; i++) { const u = i / segs, j = jit * (1 - u * 0.6);
+      const nx = x0 + (x1 - x0) * u + (i < segs ? rnd(-j, j) : 0), ny = y0 + (y1 - y0) * u, nz = z0 + (z1 - z0) * u + (i < segs ? rnd(-j, j) : 0);
+      for (let k = 0; k < 4; k++) { const t = k / 4; glow(px + (nx - px) * t, py + (ny - py) * t, pz + (nz - pz) * t, k % 2 ? hex : 0xffffff, 0.13, 0.04, 0.3, 1, delay); }
+      if (Math.random() < 0.3 && i < segs - 1) bolt(nx, ny, nz, nx + rnd(-1, 1), ny - rnd(0.6, 1.4), nz + rnd(-1, 1), hex, delay, 4, 0.3);
+      px = nx; py = ny; pz = nz; }
+  }
+  function fatality(type, from, to, victim, vColor) {
+    const x = to.x, z = to.z, big = victim && victim !== "p";
+    if (big && !calm()) { slowMo = 0.75; punch = 1; punchAt = new T.Vector3(x, 0.4 + A.board.position.y, z); }
+    finisherUI(type, big);
+    if (type === "p") { // scrappy brawler: fire uppercut column
+      for (let i = 0; i < qty(70); i++) emit(ADD, { x: x + rnd(-0.2, 0.2), y: rnd(0, 0.3), z: z + rnd(-0.2, 0.2), vx: rnd(-0.3, 0.3), vy: rnd(3, 6.5), vz: rnd(-0.3, 0.3), life: rnd(0.5, 0.9), c: C(EMBER[i % 5]), s0: rnd(0.12, 0.22), s1: 0.02, drag: 1.2, k: 4 });
+      ring(x, z, 0xff7a2a, 0.3, 2.2, 0.5, 1); scorch(x, z, 1.3);
+    } else if (type === "n") { // lightning cavalry: bolts from the sky
+      for (let b2 = 0; b2 < 3; b2++) bolt(x + rnd(-1.5, 1.5), 7, z + rnd(-1.5, 1.5), x, 0.05, z, b2 % 2 ? 0x6affff : 0x9fd8ff, b2 * 0.09);
+      flash(x, 2, z, 0x8fe8ff, 14, 0.5); ring(x, z, 0x6affff, 0.2, 2.6, 0.5, 1, 0.05);
+    } else if (type === "b") { // holy priest: pillar of judgement + descending halos
+      for (let i = 0; i < qty(90); i++) emit(ADD, { x: x + rnd(-0.3, 0.3), y: rnd(0, 6), z: z + rnd(-0.3, 0.3), vy: rnd(-0.5, 0.5), life: rnd(0.8, 1.4), c: C(i % 4 ? 0xfff3c4 : 0xa0edff), a: 0.9, s0: rnd(0.14, 0.26), s1: 0.02, k: 0, delay: rnd(0, 0.15) });
+      for (let k = 0; k < 4; k++) ring(x, z, k % 2 ? 0xffffff : 0xfff3b0, 0.9 - k * 0.1, 0.2, 0.7, 0.9, k * 0.12, 2.6 - k * 0.6);
+      flash(x, 3, z, 0xfff1c8, 12, 0.8);
+    } else if (type === "r") { // fortress: a meteor slams down
+      const sx = x - 3, sy = 9, sz = z - 2.5;
+      for (let i = 0; i < 40; i++) { const u = i / 40; emit(ADD, { x: sx + (x - sx) * u, y: sy + (0.4 - sy) * u, z: sz + (z - sz) * u, life: 0.45, c: C(i % 2 ? 0xff6a1a : 0xffd27a), s0: 0.35 * (1 - u * 0.5), s1: 0.02, k: 0, delay: u * 0.22 }); }
+      debris(x, z, coarse ? 16 : 30, 1.5); for (let k = 0; k < 3; k++) ring(x, z, k ? 0xffac42 : 0xff3d0c, 0.4, 3.2 + k, 0.8, 1, 0.22 + k * 0.1);
+      scorch(x, z, 2.2); setTimeout(() => shake(0.9), 220);
+    } else if (type === "q") { // sorceress: void implosion then nova
+      for (let i = 0; i < qty(60); i++) { const th = Math.random() * 6.2832, r = rnd(1.6, 2.6);
+        emit(SMK, { x: x + Math.cos(th) * r, y: rnd(0.1, 1.2), z: z + Math.sin(th) * r, vx: -Math.cos(th) * r * 3, vz: -Math.sin(th) * r * 3, life: 0.45, c: C(0x1a0626), a: 0.8, s0: 0.35, s1: 0.05, drag: 2.5, k: 2 }); }
+      sparks(x, 0.5, z, qty(60), [0xa432ff, 0xff89ec, 0xffffff], 4.5, 1, { up: -1, size: 0.1, delay: 0.4 }); ring(x, z, 0xd26bff, 0.2, 3.4, 0.7, 1, 0.4);
+      flash(x, 1, z, 0xc860ff, 12, 0.9);
+    } else { // king: golden sword of light + crown nova
+      for (let i = 0; i < 30; i++) { const u = i / 30; glow(x, 6 - u * 5.8, z, u > 0.85 ? 0xffffff : 0xffd76b, 0.3 - u * 0.1, 0.05, 0.6, 1, u * 0.18); }
+      cute(x, 0.6, z, qty(30), { hearts: 0, speed: 3 }); ring(x, z, 0xffd76b, 0.3, 3, 0.8, 1, 0.2); flash(x, 2, z, 0xffd27a, 12, 0.8);
+    }
+  }
   // signature 3D attack effect per piece type
   function signature(type, from, to) {
     const x = to.x, z = to.z, fx = from.x, fz = from.z, n = qty(1);
@@ -575,6 +623,8 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       ovTex.needsUpdate = true;
     }
     const tox = 1.6 / Math.max(1, ov?.width || 1), toy = 1.6 / Math.max(1, ov?.height || 1);
+    let px = 0, py = 0, pz = 0;
+    if (punch > 0.001 && punchAt) { const k = Math.sin(Math.min(1, punch) * Math.PI / 2) * 0.22; px = (punchAt.x - Cm.position.x) * k; py = (punchAt.y - Cm.position.y) * k; pz = (punchAt.z - Cm.position.z) * k; Cm.position.x += px; Cm.position.y += py; Cm.position.z += pz; Cm.updateMatrixWorld(); }
     if (bloomOn()) {
       const b = targets();
       M.bright.uniforms.uOv.value = M.comp.uniforms.uOv.value = ovOn ? 1 : 0;
@@ -590,22 +640,25 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       R.setRenderTarget(null); R.render(A.scene, Cm);
       if (ovOn) { M.ov.uniforms.tOv.value = ovTex; M.ov.uniforms.uOx.value.set(tox, toy); const ac = R.autoClear; R.autoClear = false; pass(M.ov, null); R.autoClear = ac; }
     }
-    if (ox || oy) { Cm.position.x -= ox; Cm.position.y -= oy; Cm.updateMatrixWorld(); }
+    if (ox || oy || px || pz) { Cm.position.x -= ox + px; Cm.position.y -= oy + py; Cm.position.z -= pz; Cm.updateMatrixWorld(); }
   }
 
   /* ---------- loop ---------- */
   function wake() { if (!running) { running = true; requestAnimationFrame(tick); } }
-  let frozen = false, sdt = 1 / 60;
+  let frozen = false, sdt = 1 / 60, tscale = 1, slowMo = 0, vts = 0, punch = 0, punchAt = null;
   function tick(ts) {
     if (frozen) { running = false; return; }
     const cap = S.fps || autoCap;
     if (cap && lastFrame && ts - lastFrame < 1000 / cap - 1.2) { requestAnimationFrame(tick); return; }
     const raw_dt = lastTick ? ts - lastTick : 16.7; lastTick = ts;
-    sdt += (Math.min(raw_dt, 100) / 1000 - sdt) * 0.25; const dt = sdt;
-    now = (ts - t0) / 1000; uTime.value = now;
+    const rdt = Math.min(raw_dt, 100) / 1000;
+    if (slowMo > 0) slowMo -= rdt;
+    tscale += ((slowMo > 0 ? 0.2 : 1) - tscale) * Math.min(1, rdt * (slowMo > 0 ? 14 : 4));
+    sdt += (rdt * tscale - sdt) * 0.35; const dt = sdt;
+    vts += raw_dt * tscale; now += rdt * tscale; uTime.value = now;
     const cbs = queue; queue = [];
     busyNow = A.busy();
-    for (const f of cbs) f(ts);
+    for (const f of cbs) f(vts);
     busyNow = A.busy();
     let needs = dirty || cbs.length > 0;
     if (ok) {
@@ -615,6 +668,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (fl.t < 1) { fl.t = Math.min(1, fl.t + dt / fl.dur); fl.light.intensity = fl.peak * (1 - fl.t) ** 2; needs = true; } else fl.light.intensity = 0;
       if (physics(dt)) { needs = true; A.renderer.shadowMap.needsUpdate = true; }
       if (sh.t < 0.6) { sh.t += dt; needs = true; }
+      if (punch > 0.001) { punch = Math.max(0, punch - rdt * 1.3); needs = true; }
       if (shakeAmt > 0) { shakeAmt = Math.max(0, shakeAmt - dt * 1.7); needs = true; }
       rim.material.uniforms.uI.value = 0.66 + 0.12 * Math.sin(now * 1.3);
       uBoost.value = bloomOn() && B?.hdr !== false ? 1.3 : 1;
@@ -631,7 +685,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     } else if (needs) A.renderer.render(A.scene, A.camera);
     dirty = false; lastFrame = ts;
     meter(ts);
-    running = queue.length > 0 || (ok && (P().living || attract || alive() || !!cam.tw || shakeAmt > 0 || fl.t < 1 || sel.visible || chk.visible));
+    running = queue.length > 0 || (ok && (slowMo > 0 || punch > 0.001 || P().living || attract || alive() || !!cam.tw || shakeAmt > 0 || fl.t < 1 || sel.visible || chk.visible));
     if (running) requestAnimationFrame(tick);
     else if (meterEl && S.meter) meterEl.textContent = "idle · renders on change";
   }
@@ -743,10 +797,10 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (rt) { const bs = rt.userData.fx0 ??= { x: rt.scale.x, y: rt.scale.y }; const q = x > 0.82 ? Math.sin(Math.min(1, (x - 0.82) / 0.18) * Math.PI) : 0, st2 = x < 0.12 ? Math.sin(x / 0.12 * Math.PI) : 0;
         rt.scale.set(bs.x * (1 + 0.16 * q - 0.06 * st2), bs.y * (1 - 0.2 * q + 0.12 * st2), bs.x * (1 + 0.16 * q - 0.06 * st2)); }
       if (g.footfall && g.footfall !== f.foot) { f.foot = g.footfall; dust(p.x, p.z, qty(3), 0xc9a27c, 0.09, 0.35); }
-      if (capture && foe && !f.boom && (foe.breakup || !foe.visible || foe.scale.x < 0.55)) { f.boom = true; captureBurst(cap || dest, type, foe.userData?.t); signature(type, p, cap || dest); shatter(cap || dest, foe.userData?.c); }
+      if (capture && foe && !f.boom && (foe.breakup || !foe.visible || foe.scale.x < 0.55)) { f.boom = true; captureBurst(cap || dest, type, foe.userData?.t); signature(type, p, cap || dest); shatter(cap || dest, foe.userData?.c); fatality(type, p, cap || dest, foe.userData?.t, foe.userData?.c); }
       if (x >= 1 && !f.landed) {
         f.landed = true;
-        if (capture && !f.boom) { f.boom = true; captureBurst(cap || dest, type, foe?.userData?.t); signature(type, f.start || p, cap || dest); shatter(cap || dest, foe?.userData?.c); }
+        if (capture && !f.boom) { f.boom = true; captureBurst(cap || dest, type, foe?.userData?.t); signature(type, f.start || p, cap || dest); shatter(cap || dest, foe?.userData?.c); fatality(type, f.start || p, cap || dest, foe?.userData?.t, foe?.userData?.c); }
         else { land(dest, type, "rqk".includes(type)); if ("rqk".includes(type)) { shockAt(dest.x, dest.z, 0.5); splash(dest.x, dest.z, (PAL[type] || PAL.p)[0], qty(12)); scorch(dest.x, dest.z, rnd(0.55, 0.75), 0.5); debris(dest.x, dest.z, 5, 0.6); } }
         flt.vx += (Math.random() - 0.5) * 0.7; flt.vz += (Math.random() - 0.5) * 0.7;
       }
@@ -787,7 +841,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       wake();
     },
     celebrate(winSq, loseSq) { if (ok) celebrate(winSq, loseSq); },
-    burst(sq, type = "q") { if (ok) { const v = A.sq(sq); captureBurst(v, type, "p"); signature(type, v.clone().add(new T.Vector3(-2, 0, 1)), v); wake(); } },
+    burst(sq, type = "q", victim = "p") { if (ok) { const v = A.sq(sq); captureBurst(v, type, victim); signature(type, v.clone().add(new T.Vector3(-2, 0, 1)), v); fatality(type, v, v, victim, "b"); wake(); } },
     shake(a) { shake(a); wake(); },
     attract(on) {
       if (attract === !!on) return;
