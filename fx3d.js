@@ -698,6 +698,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       const L = j.from.distanceTo(j.to), p = easeJet(x), lift = Math.min(1.3, 0.35 + L * 0.12) * Math.sin(Math.PI * Math.min(1, x * 1.08)) ** 0.8;
       g.position.x = j.from.x + (j.to.x - j.from.x) * p; g.position.z = j.from.z + (j.to.z - j.from.z) * p;
       g.position.y = j.from.y + Math.max(0, lift);
+      pose(j, x, L);
       const thrust = x < 0.15 ? 1.4 : x > 0.85 ? 1.2 : 0.75; // big burn at take-off and braking burn before landing
       if (x < 0.97 && ok) {
         const n = Math.max(1, Math.round(qty(5) * thrust)), dx = j.to.x - j.from.x, dz = j.to.z - j.from.z, dl = Math.hypot(dx, dz) || 1;
@@ -710,8 +711,40 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
         if (Math.random() < 0.35 * thrust) emit(SMK, { x: g.position.x, y: Math.max(0.05, g.position.y - 0.15), z: g.position.z, vx: rnd(-0.2, 0.2), vy: rnd(-0.1, 0.25), vz: rnd(-0.2, 0.2), life: rnd(0.6, 1.0), c: C(0x4a3a36), a: 0.5, s0: 0.12, s1: rnd(0.35, 0.5), drag: 1.2, k: 2 });
         if (x < 0.12 && !j.lift) { j.lift = true; dust(j.from.x, j.from.z, qty(10), 0xc9a27c, 0.12, 0.6); ring(j.from.x, j.from.z, 0xffb347, 0.15, 1.3, 0.45, 0.6, 0.05); shake(0.08); }
       }
-      if (x >= 1) { j.done = true; dust(j.to.x, j.to.z, qty(12), 0xc9a27c, 0.12, 0.7); ring(j.to.x, j.to.z, 0x9fd8ff, 0.15, 1.2, 0.4, 0.5, 0.05); shake(0.1); jets.splice(i, 1); }
+      if (x >= 1) { if (j.qb) g.quaternion.copy(j.qb); wob.push({ g, t: 0, ux: (j.to.x - j.from.x) / (L || 1), uz: (j.to.z - j.from.z) / (L || 1), qb: (j.qb || g.quaternion).clone() }); j.done = true; dust(j.to.x, j.to.z, qty(12), 0xc9a27c, 0.12, 0.7); ring(j.to.x, j.to.z, 0x9fd8ff, 0.15, 1.2, 0.4, 0.5, 0.05); shake(0.1); jets.splice(i, 1); }
     }
+  }
+
+  /* animation-principles pose for flying pieces: anticipation, lean, spin, flare, squash & stretch */
+  const wob = []; let _q1, _q2, _ax, _up; const tmpQ = () => { if (!_q1) { _q1 = new T.Quat(); _q2 = new T.Quat(); _ax = new T.Vector3(); _up = new T.Vector3(0, 1, 0); } };
+  const sstep = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function pose(j, x, L) {
+    tmpQ();
+    const g = j.g, rt = g.rig?.root;
+    if (!(j.qw && g.quaternion.equals(j.qw))) j.qb = g.quaternion.clone(); // the game set a new facing this frame
+    const ux = (j.to.x - j.from.x) / (L || 1), uz = (j.to.z - j.from.z) / (L || 1);
+    // lean: back on the crouch, hard forward into the boost, flare back to brake, upright on touch-down
+    const lean = -0.22 * sstep(0, 0.06, x) * (1 - sstep(0.06, 0.14, x)) + 0.5 * sstep(0.08, 0.3, x) * (1 - sstep(0.62, 0.8, x)) - 0.38 * sstep(0.7, 0.82, x) * (1 - sstep(0.9, 1, x));
+    _ax.set(uz, 0, -ux); _q1.setFromAxisAngle(_ax, lean);
+    const spin = L > 4.4 ? Math.PI * 2 * sstep(0.28, 0.66, x) * (j.spinDir ||= Math.random() < 0.5 ? 1 : -1) : 0; // barrel spin on the longest flights
+    _q2.setFromAxisAngle(_up, spin);
+    g.quaternion.copy(_q1).multiply(_q2).multiply(j.qb); j.qw = g.quaternion.clone();
+    if (rt) { // crouch before launch, stretch on the climb, squash on landing
+      const crouch = Math.sin(Math.PI * sstep(0, 0.1, x)) * (1 - sstep(0.1, 0.13, x)), climb = Math.sin(Math.PI * sstep(0.1, 0.4, x)), land = Math.sin(Math.PI * sstep(0.9, 1, x));
+      const sy = 1 - 0.28 * crouch + 0.22 * climb - 0.18 * land, sx = 1 + 0.16 * crouch - 0.08 * climb + 0.12 * land;
+      rt.scale.x *= sx; rt.scale.y *= sy; rt.scale.z *= sx;
+    }
+  }
+  function wobble(dt) { // follow-through: a springy settle after the landing
+    tmpQ();
+    for (let i = wob.length - 1; i >= 0; i--) {
+      const w = wob[i], g = w.g, rt = g.rig?.root; w.t += dt;
+      const k = Math.exp(-6 * w.t), a = -0.2 * k * Math.sin(w.t * 24);
+      _ax.set(w.uz, 0, -w.ux); _q1.setFromAxisAngle(_ax, a); g.quaternion.copy(_q1).multiply(w.qb);
+      const b = rt?.userData.fx0; if (rt && b) { const q = 0.12 * k * Math.cos(w.t * 24); rt.scale.set(b.x * (1 + q * 0.6), b.y * (1 - q), b.x * (1 + q * 0.6)); }
+      if (w.t > 0.7 || !g.parent) { g.quaternion.copy(w.qb); if (rt && b) rt.scale.set(b.x, b.y, b.x); wob.splice(i, 1); }
+    }
+    return wob.length > 0;
   }
 
   /* ---------- loop ---------- */
@@ -745,9 +778,10 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       rim.material.uniforms.uI.value = 0.66 + 0.12 * Math.sin(now * 1.3);
       uBoost.value = bloomOn() && B?.hdr !== false ? 1.3 : 1;
       floaty(dt);
+      const wb = wob.length ? wobble(dt) : false;
       flush(ADD); flush(SMK);
       ADD.mesh.visible = now < ADD.until + 0.05; SMK.mesh.visible = now < SMK.until + 0.05; // skip empty particle draws
-      needs = needs || mv || s1 || s2 || alive() || P().living || attract;
+      needs = needs || mv || s1 || s2 || alive() || wb || P().living || attract;
       if (pendingPR) { pendingPR = false; A.renderer.setPixelRatio(pixelRatio()); needs = true; }
       if (needs) {
         const R = A.renderer;
@@ -759,7 +793,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     } else if (needs) A.renderer.render(A.scene, A.camera);
     dirty = false; lastFrame = ts;
     meter(ts);
-    running = queue.length > 0 || (ok && (slowMo > 0 || punch > 0.001 || P().living || attract || alive() || !!cam.tw || shakeAmt > 0 || fl.t < 1 || sel.visible || chk.visible));
+    running = queue.length > 0 || (ok && (slowMo > 0 || wob.length > 0 || punch > 0.001 || P().living || attract || alive() || !!cam.tw || shakeAmt > 0 || fl.t < 1 || sel.visible || chk.visible));
     if (running) requestAnimationFrame(tick);
     else if (meterEl && S.meter) meterEl.textContent = "idle · renders on change";
   }
