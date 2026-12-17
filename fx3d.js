@@ -196,6 +196,8 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     dust(x, z, qty(12), 0x3b2a2e, 0.2, 0.55);
     flash(x, 0.8, z, c1, 9, 0.6);
     shake(0.5);
+    flt.vx += z * 0.08 + (Math.random() - 0.5) * 0.9; flt.vz -= x * 0.08 + (Math.random() - 0.5) * 0.9;
+    for (let i = 0; i < qty(10); i++) { const th = Math.random() * 6.2832; emit(ADD, { x, y: 0.02, z, vx: Math.cos(th) * 2.6, vz: Math.sin(th) * 2.6, vy: 0.05, life: 0.5, c: C(c2), s0: 0.12, s1: 0.02, drag: 3, k: 1, str: 0.6 }); }
   }
   function celebrate(winSq, loseSq) {
     if (!winSq) return;
@@ -231,13 +233,19 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
   }
   function ambient(dt) {
     if (!P().living) return;
-    st.emberT += dt * 20 * P().fx * (calm() ? 0.5 : 1);
+    st.emberT += dt * 30 * P().fx * (calm() ? 0.5 : 1);
     while (st.emberT > 1) {
       st.emberT--;
       const over = Math.random() < 0.18, th = Math.random() * 6.2832, r = over ? 0 : rnd(4.6, 8.5);
       const x = over ? rnd(-3.8, 3.8) : Math.cos(th) * r, z = over ? rnd(-3.8, 3.8) : Math.sin(th) * r;
       emit(ADD, { x, y: over ? rnd(0.05, 0.4) : rnd(-1.4, 0.1), z, vx: rnd(-0.08, 0.08), vy: rnd(0.14, 0.38), vz: rnd(-0.08, 0.08),
         life: rnd(4.5, 8), c: C(EMBER[(Math.random() * 5) | 0]), a: over ? 0.55 : 0.9, s0: rnd(0.035, 0.07), s1: 0.01, drag: 0.15, grav: -0.02, k: 4 });
+    }
+    st.dripT = (st.dripT || 0) + dt * 6 * P().fx;
+    while (st.dripT > 1) {
+      st.dripT--;
+      const e = Math.random() * 4 | 0, t = rnd(-4.2, 4.2), x = e < 2 ? t : (e === 2 ? -4.3 : 4.3), z = e < 2 ? (e ? -4.3 : 4.3) : t;
+      emit(ADD, { x, y: -0.4, z, vy: rnd(-0.6, -0.2), life: rnd(1, 1.8), c: C(Math.random() < 0.5 ? 0xff5a14 : 0xffb347), s0: rnd(0.05, 0.09), s1: 0.01, grav: 1.5, k: 1, str: 0.8 });
     }
     if (st.check) {
       st.checkT += dt * 26 * P().fx;
@@ -258,7 +266,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     const on = !calm();
     // spring the tilt toward its goal, goal decays back to level
     flt.gx *= Math.exp(-dt * 2.2); flt.gz *= Math.exp(-dt * 2.2);
-    flt.vx += ((flt.gx - flt.tx) * 40 - flt.vx * 7) * dt; flt.vz += ((flt.gz - flt.tz) * 40 - flt.vz * 7) * dt;
+    flt.vx += ((flt.gx - flt.tx) * 34 - flt.vx * 4.5) * dt; flt.vz += ((flt.gz - flt.tz) * 34 - flt.vz * 4.5) * dt;
     flt.tx += flt.vx * dt; flt.tz += flt.vz * dt;
     const y = on ? 0.32 + 0.16 * Math.sin(now * 0.8) + 0.04 * Math.sin(now * 2.1) : 0, rx = on ? flt.tx + 0.018 * Math.sin(now * 0.6) : 0, rz = on ? flt.tz + 0.016 * Math.sin(now * 0.5 + 1) : 0;
     rim.material.uniforms.uI.value *= on ? 1.35 - 0.25 * Math.sin(now * 0.8) : 1;
@@ -489,7 +497,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       const f = mv.__fx || (mv.__fx = { foot: 0, last: null, landed: false, boom: false });
       if (x < 0.02) { f.landed = false; f.boom = false; }
       const p = g.position;
-      if (!f.tilt) { f.tilt = true; const d = dest.clone().sub(g.position); const L = d.length() || 1; flt.gx = -d.z / L * 0.035; flt.gz = d.x / L * 0.035 * (flipped ? 1 : 1); }
+      if (!f.tilt) { f.tilt = true; const d = dest.clone().sub(g.position); const L = d.length() || 1; flt.gx = -d.z / L * 0.09; flt.gz = d.x / L * 0.09; }
       if (!f.last || f.last.distanceToSquared(p) > 0.004) { trail(p, type); (f.last ||= p.clone()).copy(p); }
       if (g.footfall && g.footfall !== f.foot) { f.foot = g.footfall; dust(p.x, p.z, qty(3), 0xc9a27c, 0.09, 0.35); }
       if (capture && foe && !f.boom && (foe.breakup || !foe.visible || foe.scale.x < 0.55)) { f.boom = true; captureBurst(cap || dest, type, foe.userData?.t); }
@@ -497,7 +505,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
         f.landed = true;
         if (capture && !f.boom) { f.boom = true; captureBurst(cap || dest, type, foe?.userData?.t); }
         else land(dest, type, "rqk".includes(type));
-        flt.vx += (Math.random() - 0.5) * 0.25; flt.vz += (Math.random() - 0.5) * 0.25;
+        flt.vx += (Math.random() - 0.5) * 0.7; flt.vz += (Math.random() - 0.5) * 0.7;
       }
       wake();
     },
