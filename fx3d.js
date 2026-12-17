@@ -666,6 +666,30 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
   }
   function pixelRatio() { const top = Math.min(devicePixelRatio || 1, P().dpr); return Math.max(Math.min(top, 1.5), top * dyn); }
 
+  /* ---------- Blender-baked materials: marble board, wood frame, lava-world reflections ---------- */
+  function tex(url, srgb, cb) {
+    const img = new Image();
+    img.onload = () => { const t = new T.CanvasTexture(img); if (srgb) t.colorSpace = "srgb"; t.wrapS = t.wrapT = 1000; t.anisotropy = A.renderer.capabilities.getMaxAnisotropy?.() || 4; t.needsUpdate = true; cb(t); dirty = true; wake(); };
+    img.src = url;
+  }
+  function dressBoard() {
+    const squares = [], frames = [];
+    A.board.traverse(o => { const w = o.geometry?.parameters?.width; if (!o.isMesh || !w) return; if (Math.abs(w - 0.993) < 0.01) squares.push(o); else if (w > 8 && o.material?.color && o.material.metalness < 0.5) frames.push(o); });
+    for (const m of squares) { // one continuous slab of marble across all 64 squares
+      const pos = m.geometry.attributes.position, uv = m.geometry.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + m.position.x) / 8 + 0.5, (pos.getZ(i) + m.position.z) / 8 + 0.5);
+      uv.needsUpdate = true;
+    }
+    const mats = [...new Set(squares.map(m => m.material))];
+    const light = mats.find(m => m.color.r > 0.4), dark = mats.find(m => m.color.r <= 0.4);
+    tex("marble_n.jpg", false, n => { for (const m of mats) { m.normalMap = n; m.normalScale.set(0.35, 0.35); m.needsUpdate = true; } });
+    if (light) tex("marble_light.jpg", true, t => { light.map = t; light.color.setHex(0xb8a284); light.roughness = 0.5; light.metalness = 0; light.needsUpdate = true; });
+    if (dark) tex("marble_dark.jpg", true, t => { dark.map = t; dark.color.setHex(0xffffff); dark.roughness = 0.42; dark.metalness = 0; dark.needsUpdate = true; });
+    const fm = [...new Set(frames.map(m => m.material))];
+    tex("wood.jpg", true, t => { t.repeat.set(3, 1); for (const m of fm) { m.map = t; m.color.setHex(0xffffff); m.roughness = 0.38; m.needsUpdate = true; } });
+    if (!coarse) tex("env.jpg", true, t => { t.mapping = 303; try { const pm = new T.PMREM(A.renderer); A.scene.environment = pm.fromEquirectangular(t).texture; A.scene.environmentIntensity = 0.32; pm.dispose(); } catch (e) { console.warn("env", e); } });
+  }
+
   /* ---------- public API ---------- */
   window.ECFX = {
     get flip() { return flipped; },
@@ -701,6 +725,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       lava2 = new T.PointLight(0xff3d0c, 3, 11, 1.6); lava2.position.set(0, 0.2, -6.6); api.scene.add(lava2); }
       api.scene.traverse(o => { if (!o.isDirectionalLight) return; const warm = o.color.equals(C(0xff713d)); if (warm || o.color.equals(C(0xb0caff))) lights.push({ o, base: o.intensity, amp: warm ? 0.09 : 0.03, ph: Math.random() * 6 }); });
       setupPost();
+      dressBoard();
       wake();
     },
     render() { dirty = true; if (!A) return; if (!ok) { A.renderer.render(A.scene, A.camera); return; } wake(); },
