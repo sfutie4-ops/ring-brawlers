@@ -294,6 +294,17 @@
     strip.innerHTML = h.map((m, i) => (i % 2 ? "" : `<span class="n">${i / 2 + 1}.</span>`) + `<span${i === h.length - 1 ? ' class="last"' : ""}>${esc(m)}</span>`).join("");
     strip.scrollLeft = strip.scrollWidth;
   }, 400);
+  /* ---------- small chat box at the side ---------- */
+  const mc = document.createElement("div"); mc.id = "minichat";
+  mc.innerHTML = '<div class="msgs"></div><button type="button">\u{1F4AC} Chat</button>'; document.body.append(mc);
+  mc.querySelector(".msgs").onclick = () => $("#talk").click();
+  let mcKey = "";
+  setInterval(() => {
+    let st; try { st = kt().match.state(); } catch { return; }
+    const ms = (st?.messages || []).slice(-3), key = ms.map(x => x.c + x.body).join("|");
+    if (key === mcKey) return; mcKey = key;
+    mc.querySelector(".msgs").innerHTML = ms.map(x => { let nm = ""; try { nm = ON().active() || kt().mode() === "online" ? (x.c === ON().me() ? "You" : ON().state().match?.opp?.name) : kt().mode() === "cpu" ? (x.c === "w" ? "You" : "CPU") : (x.c === "w" ? "White" : "Black"); } catch {} return `<div class="m"><b>${esc(nm || "")}:</b> ${esc(x.body)}</div>`; }).join("");
+  }, 500);
   /* ---------- start ---------- */
   const room = new URLSearchParams(location.search).get("room");
   showHome(room ? "online" : null);
