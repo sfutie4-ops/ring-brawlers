@@ -7,7 +7,7 @@
   const KEY = "eclipse.gfx";
   const PRESETS = {
     ultra: { dpr: 3, bloom: true, fx: 1, living: true, label: "Ultra" },
-    high: { dpr: 2.5, bloom: true, fx: 0.85, living: true, label: "High" },
+    high: { dpr: 2, bloom: true, fx: 0.85, living: true, label: "High" },
     balanced: { dpr: 2, bloom: false, fx: 0.65, living: true, label: "Balanced" },
     battery: { dpr: 1.5, bloom: false, fx: 0.4, living: false, label: "Battery saver" }
   };
@@ -90,9 +90,11 @@ void main(){vec3 c=texture2D(tMap,vUv+uTx*vec2(-1,0)).rgb+texture2D(tMap,vUv+uTx
 gl_FragColor=vec4(c*0.25+texture2D(tBase,vUv).rgb,1.0);}`;
   const COMP_F = `uniform sampler2D tScene;uniform sampler2D tBloom;uniform sampler2D tOv;uniform float uOv;uniform vec2 uOx;uniform float uStr;uniform vec4 uSh;uniform float uAsp;varying vec2 vUv;
 void main(){vec2 uv=vUv;vec2 d=(uv-uSh.xy)*vec2(uAsp,1.0);float r=length(d);float w=uSh.z;float band=exp(-pow((r-w)*14.0,2.0))*uSh.w;vec2 off=normalize(d+1e-5)*band*0.03/vec2(uAsp,1.0);
-vec4 s=texture2D(tScene,uv-off);s.r=texture2D(tScene,uv-off*1.8).r;s.b=texture2D(tScene,uv-off*0.4).b;vec3 b=texture2D(tBloom,uv-off).rgb*uStr+vec3(1.0,0.75,0.5)*band*0.25;
+vec4 s=texture2D(tScene,uv-off);s.r=texture2D(tScene,uv-off*1.3).r;s.b=texture2D(tScene,uv-off*0.4).b;vec3 b=texture2D(tBloom,uv-off).rgb*uStr+vec3(1.0,0.75,0.5)*band*0.25;
 vec4 o=vec4(0.0);if(uOv>0.0){vec2 q=uv-off;o=(texture2D(tOv,q)*2.0+texture2D(tOv,q+vec2(uOx.x,0.0))+texture2D(tOv,q-vec2(uOx.x,0.0))+texture2D(tOv,q+vec2(0.0,uOx.y))+texture2D(tOv,q-vec2(0.0,uOx.y)))/6.0;}
 vec3 rgb=s.rgb*(1.0-o.a*0.3*uOv)+o.rgb*o.a*1.35*uOv+b;
+vec3 hi=max(rgb-0.75,0.0);rgb=min(rgb,0.75)+0.25*(1.0-exp(-hi*3.2));
+vec2 vc=vUv-0.5;rgb*=1.0-dot(vc,vc)*0.55;rgb+=(fract(sin(dot(vUv*1000.0+uSh.z,vec2(12.9898,78.233)))*43758.5453)-0.5)*0.012;
 gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
 #include <colorspace_fragment>
 }`;
@@ -281,7 +283,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
   }
 
   /* ---------- ambient + idle ---------- */
-  let rim, sel, chk;
+  let rim, sel, chk, lava, lava2;
   function rune(hex) {
     const m = new T.Mesh(new T.PlaneGeometry(1.32, 1.32), new T.ShaderMaterial({ uniforms: { uTime, uBoost, uCol: { value: C(hex).clone() }, uA: { value: 0 } },
       vertexShader: RUNE_V, fragmentShader: RUNE_F, transparent: true, depthWrite: false, blending: 2, premultipliedAlpha: true }));
@@ -322,6 +324,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
         emit(ADD, { x: v.x + Math.cos(th) * 0.36, y: 0.04, z: v.z + Math.sin(th) * 0.36, vy: rnd(0.4, 1), life: rnd(0.6, 1.1), c: C(Math.random() < 0.7 ? 0xff2d1f : 0xff8a5a), s0: 0.075, s1: 0.015, drag: 0.5, k: 4 });
       }
     }
+    if (lava) { const f = 1 + 0.12 * Math.sin(now * 5.3) + 0.08 * Math.sin(now * 11.7 + 1) + 0.06 * Math.sin(now * 1.3); lava.intensity = 5 * f; lava2.intensity = 3 * (2 - f); const fz = flipped ? -1 : 1; lava.position.z = 6.6 * fz; lava2.position.z = -6.6 * fz; }
     if (lights.length) for (const L of lights) L.o.intensity = L.base * (1 + L.amp * (Math.sin(now * 7.1 + L.ph) * 0.5 + Math.sin(now * 13.7 + L.ph * 2) * 0.3 + Math.sin(now * 2.3) * 0.2));
   }
   let lights = [], busyNow = false, idled = new Set();
@@ -423,7 +426,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     if (B) for (const t of B.all) t.dispose();
     const caps = R.capabilities, ext = R.extensions, hf = ext.has("EXT_color_buffer_float") || ext.has("EXT_color_buffer_half_float");
     const mk = (W, H, o = {}) => new T.RenderTarget(W, H, Object.assign({ depthBuffer: false, type: hf ? 1016 : 1009, minFilter: 1006, magFilter: 1006 }, o));
-    const scene = mk(w, h, hf ? { depthBuffer: true, samples: Math.min(4, caps.maxSamples || 0) } : { depthBuffer: true, type: 1009, colorSpace: "srgb", samples: Math.min(4, caps.maxSamples || 0) });
+    const scene = mk(w, h, hf ? { depthBuffer: true, samples: pixelRatio() >= 2 ? 0 : Math.min(4, caps.maxSamples || 0) } : { depthBuffer: true, type: 1009, colorSpace: "srgb", samples: Math.min(4, caps.maxSamples || 0) });
     B = B || {}; B.hdr = hf;
     const d = [mk(w >> 1, h >> 1), mk(w >> 2, h >> 2), mk(w >> 3, h >> 3)], u = [mk(w >> 1, h >> 1), mk(w >> 2, h >> 2)];
     B = Object.assign(B || {}, { w, h, scene, d, u, all: [scene, ...d, ...u] });
@@ -475,13 +478,13 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
 
   /* ---------- loop ---------- */
   function wake() { if (!running) { running = true; requestAnimationFrame(tick); } }
-  let frozen = false;
+  let frozen = false, sdt = 1 / 60;
   function tick(ts) {
     if (frozen) { running = false; return; }
     const cap = S.fps;
     if (cap && lastFrame && ts - lastFrame < 1000 / cap - 1.2) { requestAnimationFrame(tick); return; }
     const raw_dt = lastTick ? ts - lastTick : 16.7; lastTick = ts;
-    const dt = Math.min(raw_dt, 100) / 1000;
+    sdt += (Math.min(raw_dt, 100) / 1000 - sdt) * 0.25; const dt = sdt;
     now = (ts - t0) / 1000; uTime.value = now;
     const cbs = queue; queue = [];
     busyNow = A.busy();
@@ -523,7 +526,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     const est = 1000 / fast, cand = rates.reduce((a, b) => Math.abs(b - est) < Math.abs(a - est) ? b : a, 60); if (cand > hz) hz = cand;
     const target = S.fps ? 1000 / Math.min(S.fps, hz) : 1000 / hz;
     if (med > target * 1.35) { slowT += d; fastT = 0; } else if (med < target * 1.08) { fastT += d; slowT = 0; }
-    if (slowT > 1200) {
+    if (slowT > 650) {
       slowT = 0; deltas.length = 0;
       if (dyn > 0.62) { dyn = Math.max(0.6, dyn - 0.1); resize(); } else if (P().bloom && !bloomOff) bloomOff = true;
     } else if (fastT > 6000 && (dyn < 1 || bloomOff)) {
@@ -559,13 +562,22 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       tmp = new T.Vector3(); tmp2 = new T.Vector3(); tmp3 = new T.Vector3(); tmp4 = new T.Vector3();
       cam.pos = new T.Vector3(); cam.aim = new T.Vector3(); cam.lp = new T.Vector3(); cam.la = new T.Vector3();
       api.renderer.shadowMap.autoUpdate = false;
-      api.scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) o.shadow.mapSize.set(coarse ? 2048 : 4096, coarse ? 2048 : 4096); });
+      api.scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) o.shadow.mapSize.set(coarse ? 1536 : 3072, coarse ? 1536 : 3072); });
       ADD = system(coarse ? 1600 : 2600, 2); SMK = system(400, 1);
       rim = new T.Mesh(new T.PlaneGeometry(12.5, 12.5), new T.ShaderMaterial({ uniforms: { uTime, uBoost, uI: { value: 1 }, uCol: { value: C(0xff3d0c).clone() }, uHot: { value: C(0xffb347).clone() } },
         vertexShader: RIM_V, fragmentShader: RIM_F, transparent: true, depthWrite: false, blending: 2, premultipliedAlpha: true }));
       rim.rotation.x = -Math.PI / 2; rim.position.y = -0.41; rim.renderOrder = 5; api.scene.add(rim);
       sel = rune(0xffc861); chk = rune(0xff2a1a);
       fl.light = new T.PointLight(0xffaa55, 0, 6, 2); api.scene.add(fl.light);
+      try { // reflections: an environment of lava glow below, eclipse corona above, cool fill on the side
+        const es = new T.Scene(), basic = (c) => new T.Basic({ color: c, side: 2 });
+        es.add(new T.Mesh(new T.Box(30, 30, 30), new T.Basic({ color: 0x14060a, side: 1 })));
+        const pl = (w, h, x, y, z, c, rx = 0, ry = 0) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), basic(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); es.add(m); };
+        pl(30, 30, 0, -8, 0, 0xff4a10, -Math.PI / 2); pl(9, 9, 0, 9, -9, 0xffd27a, 0.6); pl(14, 4, 0, 2, -13, 0xff6a1a); pl(6, 6, -12, 5, 6, 0x5a6cff, 0, Math.PI / 2); pl(6, 6, 12, 6, 2, 0xffe2b0, 0, -Math.PI / 2);
+        const pm = new T.PMREM(api.renderer); api.scene.environment = pm.fromScene(es, 0.04).texture; api.scene.environmentIntensity = 0.45; pm.dispose();
+      } catch (e) { console.warn("env", e); }
+      lava = new T.PointLight(0xff5a14, 5, 11, 1.6); lava.position.set(0, 0.2, 6.6); api.scene.add(lava);
+      lava2 = new T.PointLight(0xff3d0c, 3, 11, 1.6); lava2.position.set(0, 0.2, -6.6); api.scene.add(lava2);
       api.scene.traverse(o => { if (!o.isDirectionalLight) return; const warm = o.color.equals(C(0xff713d)); if (warm || o.color.equals(C(0xb0caff))) lights.push({ o, base: o.intensity, amp: warm ? 0.09 : 0.03, ph: Math.random() * 6 }); });
       setupPost();
       wake();
