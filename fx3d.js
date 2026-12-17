@@ -6,14 +6,14 @@
   "use strict";
   const KEY = "eclipse.gfx";
   const PRESETS = {
-    ultra: { dpr: 2.5, bloom: true, fx: 1, living: true, label: "Ultra" },
-    high: { dpr: 2, bloom: true, fx: 0.85, living: true, label: "High" },
+    ultra: { dpr: 3, bloom: true, fx: 1, living: true, label: "Ultra" },
+    high: { dpr: 2.5, bloom: true, fx: 0.85, living: true, label: "High" },
     balanced: { dpr: 2, bloom: false, fx: 0.65, living: true, label: "Balanced" },
     battery: { dpr: 1.5, bloom: false, fx: 0.4, living: false, label: "Battery saver" }
   };
   const coarse = matchMedia("(pointer: coarse)").matches;
   const reducedOS = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let S = { quality: coarse ? "balanced" : "high", fps: 0, meter: false, motion: reducedOS ? "reduced" : "full" };
+  let S = { quality: coarse ? "high" : "ultra", fps: 0, meter: false, motion: reducedOS ? "reduced" : "full" };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
   if (!PRESETS[S.quality]) S.quality = "high";
   const P = () => PRESETS[S.quality];
@@ -457,6 +457,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       tmp = new T.Vector3(); tmp2 = new T.Vector3(); tmp3 = new T.Vector3(); tmp4 = new T.Vector3();
       cam.pos = new T.Vector3(); cam.aim = new T.Vector3(); cam.lp = new T.Vector3(); cam.la = new T.Vector3();
       api.renderer.shadowMap.autoUpdate = false;
+      api.scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) o.shadow.mapSize.set(coarse ? 2048 : 4096, coarse ? 2048 : 4096); });
       ADD = system(coarse ? 1600 : 2600, 2); SMK = system(400, 1);
       rim = new T.Mesh(new T.PlaneGeometry(12.5, 12.5), new T.ShaderMaterial({ uniforms: { uTime, uBoost, uI: { value: 1 }, uCol: { value: C(0xff3d0c).clone() }, uHot: { value: C(0xffb347).clone() } },
         vertexShader: RIM_V, fragmentShader: RIM_F, transparent: true, depthWrite: false, blending: 2, premultipliedAlpha: true }));
