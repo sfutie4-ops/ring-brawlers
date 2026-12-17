@@ -225,7 +225,7 @@
     const p = panel("Settings", `<h3>Picture quality</h3><div class="levels">${Object.keys(P).map(k => `<button class="opt" data-q="${k}" aria-pressed="${S.quality === k}"><b>${P[k].label}</b><small>${desc[k]}</small></button>`).join("")}</div>
       <h3>Move speed</h3><div class="chips">${[[0.62, "Fast"], [1, "Normal"], [1.3, "Cinematic"]].map(([v, t]) => `<button class="chip" data-anim="${v}" aria-pressed="${(+S.anim || 0.62) === v}">${t}</button>`).join("")}</div>
       <h3>Smoothness <small class="hz">your screen ≈ ${st.hz} Hz</small></h3><div class="chips">${[[0, "Max"], [144, "144"], [120, "120"], [60, "60"]].map(([v, t]) => `<button class="chip" data-fps="${v}" aria-pressed="${S.fps === v}">${t}</button>`).join("")}</div>
-      <p class="note">Max uses your screen's full refresh rate. If a phone can't keep up, the picture adjusts slightly so play stays smooth.</p>
+      <p class="note">${/Android/i.test(navigator.userAgent) && !/EclipseChessApp/.test(navigator.userAgent) && st.hz <= 60 ? `Stuck at 60 Hz? Your phone limits the browser. <a href="app/eclipse-chess.apk" download style="color:#ffd794;font-weight:700">Get the Android app</a> for full 120–165 Hz.` : `Max uses your screen's full refresh rate. If a phone can't keep up, the picture adjusts slightly so play stays smooth.`}</p>
       <div class="toggles">
         <button class="tog" id="sMeter" aria-pressed="${S.meter}">FPS meter</button>
         <button class="tog" id="sMotion" aria-pressed="${S.motion === "reduced"}">Reduce motion</button>
