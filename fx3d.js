@@ -6,10 +6,10 @@
   "use strict";
   const KEY = "eclipse.gfx";
   const PRESETS = {
-    ultra: { dpr: 2, bloom: true, fx: 1, living: true, label: "Ultra" },
-    high: { dpr: 1.75, bloom: true, fx: 0.85, living: true, label: "High" },
-    balanced: { dpr: 1.5, bloom: false, fx: 0.65, living: true, label: "Balanced" },
-    battery: { dpr: 1.25, bloom: false, fx: 0.4, living: false, label: "Battery saver" }
+    ultra: { dpr: 2.5, bloom: true, fx: 1, living: true, label: "Ultra" },
+    high: { dpr: 2, bloom: true, fx: 0.85, living: true, label: "High" },
+    balanced: { dpr: 2, bloom: false, fx: 0.65, living: true, label: "Balanced" },
+    battery: { dpr: 1.5, bloom: false, fx: 0.4, living: false, label: "Battery saver" }
   };
   const coarse = matchMedia("(pointer: coarse)").matches;
   const reducedOS = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -441,7 +441,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       frames = 0; meterT = ts;
     }
   }
-  function pixelRatio() { return Math.max(0.75, Math.min(devicePixelRatio || 1, P().dpr) * dyn); }
+  function pixelRatio() { return Math.max(1, Math.min(devicePixelRatio || 1, P().dpr) * dyn); }
 
   /* ---------- public API ---------- */
   window.ECFX = {
@@ -515,6 +515,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     setFlip(on) {
       if (flipped === !!on) return;
       flipped = !!on;
+      document.body.classList.toggle("flipped", flipped);
       A?.board?.traverse(o => { if (o.isMesh && o.geometry?.parameters?.width === 0.194) o.rotation.z = flipped ? Math.PI : 0; });
       A?.relayout?.(); dirty = true; wake();
     },

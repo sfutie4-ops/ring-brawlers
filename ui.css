@@ -128,3 +128,6 @@ body[data-mode="online"] #pause,body[data-mode="online"] #level{display:none}
  body:not(.home) #toasts{top:max(58px,8dvh)}
 }
 @media(max-height:560px) and (min-aspect-ratio:6/5){.brand p{display:none}.sun{width:40px;height:40px}.brand h1{font-size:20px}.homeCard{gap:7px;padding:12px}.hbtn{min-height:44px}.hbtn.big{min-height:48px}}
+
+body.flipped #white{left:auto!important;right:2.6%!important}body.flipped #black{right:auto!important;left:2.6%!important}
+@media(max-aspect-ratio:6/5){body.flipped #white{right:3%!important}body.flipped #black{left:3%!important}}
