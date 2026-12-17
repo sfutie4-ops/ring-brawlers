@@ -290,6 +290,7 @@
   const strip = document.createElement("div"); strip.id = "movestrip"; document.body.append(strip);
   let lastKey = "";
   setInterval(() => {
+    if (G()?.busy?.()) return; // never rebuild the move list mid-animation
     let h; try { h = G().board().history(); } catch { return; }
     const key = h.join(" ");
     if (key === lastKey) return; lastKey = key;

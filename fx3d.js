@@ -766,6 +766,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
           im.position.set(0, -50, 0); A.scene.add(im); temps.push(im); }
         }
       });
+      for (const mk of [rune(0xffffff), new T.Mesh(new T.PlaneGeometry(0.1, 0.1), new T.Basic({ color: 0xd98632, transparent: true, opacity: 0.5 }))]) { mk.position.set(0, -50, 0); mk.visible = true; mk.frustumCulled = false; A.scene.add(mk); temps.push(mk); keep.push(mk.material); }
       R.shadowMap.needsUpdate = true; draw();
       for (const o of temps) o.parent?.remove(o);
       warmed++; dirty = true; wake();
@@ -876,6 +877,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     pixelRatio,
     zoom: t => t < 1.2 ? 0.95 : 0.96,
     _gl: () => A && A.renderer,
+    ovDom: () => !(ok && bloomOn()), // no glow pass: let the browser show the 2D effects layer directly (no per-frame texture upload)
     ovRes: () => coarse || !P().bloom ? 1 : Math.min(1.45, devicePixelRatio || 1),
     init(api) {
       A = api; T = api.T;
