@@ -342,7 +342,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
   function announce(text, big, hex = "#ffd27a") {
     if (!ann) { ann = document.createElement("div"); ann.id = "announcer"; document.body.append(ann); }
     ann.textContent = text; ann.className = big ? "big" : ""; ann.style.setProperty("--c", hex);
-    void ann.offsetWidth; ann.classList.add("show"); clearTimeout(annT); annT = setTimeout(() => ann.classList.remove("show"), big ? 2200 : 1300);
+    requestAnimationFrame(() => ann.classList.add("show")); clearTimeout(annT); annT = setTimeout(() => ann.classList.remove("show"), big ? 2200 : 1300);
     try { const s = window.ECGAME?.sound; if (s) { s(523, 784, 0.25, 0.05); setTimeout(() => s(659, 988, 0.3, 0.05), 110); if (big) setTimeout(() => s(784, 1318, 0.5, 0.06), 230); } } catch {}
   }
   const LAVA_Y = -3.2;
@@ -351,9 +351,9 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
   function finisherUI(type, big) {
     if (!finEl) { finEl = document.createElement("div"); finEl.id = "finisher"; flashEl = document.createElement("div"); flashEl.id = "fxflash"; document.body.append(flashEl, finEl); }
     const [name, col] = FIN[type] || FIN.p;
-    flashEl.style.background = col; flashEl.classList.remove("on"); void flashEl.offsetWidth; flashEl.classList.add("on");
+    flashEl.style.background = col; flashEl.classList.remove("on"); requestAnimationFrame(() => flashEl.classList.add("on"));
     if (!big) return;
-    finEl.textContent = name; finEl.style.setProperty("--c", col); finEl.classList.remove("on"); void finEl.offsetWidth; finEl.classList.add("on");
+    finEl.textContent = name; finEl.style.setProperty("--c", col); finEl.classList.remove("on"); requestAnimationFrame(() => finEl.classList.add("on"));
     clearTimeout(finT); finT = setTimeout(() => finEl.classList.remove("on"), 2300);
     try { const s = window.ECGAME?.sound; s(110, 34, 0.9, 0.22, "sawtooth"); s(62, 26, 1.4, 0.25); setTimeout(() => s(880, 220, 0.5, 0.05, "triangle"), 60); } catch {}
   }
@@ -647,17 +647,17 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     const g0 = A.group; if (!g0) return;
     for (const g of g0.children) { const u = g.userData; if (!u?.t || !u.c || TPL[u.c + u.t] || !g.visible || g.breakup || g.scale.x < 0.9) continue;
       g.updateMatrixWorld(true); const inv = new T.Mat4().copy(g.matrixWorld).invert(), parts = [];
-      g.traverse(m => { if (m.isMesh && m.visible && m.castShadow && m.geometry && m.material) parts.push({ geo: m.geometry, mat: m.material, rel: new T.Mat4().multiplyMatrices(inv, m.matrixWorld) }); });
+      g.traverse(m => { if (m.isMesh && m.visible && m.castShadow && m.geometry && m.material) parts.push({ geo: m.geometry, mat: m.material, rs: m.receiveShadow, rel: new T.Mat4().multiplyMatrices(inv, m.matrixWorld) }); });
       if (parts.length) TPL[u.c + u.t] = { parts, y: g.position.y };
     }
   }
   function trays(chess) {
-    grabTemplates();
     const cap = { w: [], b: [] }, ORD = "qrbnp";
     for (const m of chess.history({ verbose: true })) if (m.captured) cap[m.color].push(m.captured);
     for (const k in cap) cap[k].sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
     const key = cap.w.join("") + "|" + cap.b.join("");
-    if (key === tray.key) return; const grew = key.length > tray.key.length; tray.key = key;
+    if (key === tray.key) { if (!Object.keys(TPL).length) grabTemplates(); return; }
+    grabTemplates(); const grew = key.length > tray.key.length; tray.key = key;
     for (const im of tray.meshes.values()) im.count = 0;
     const a1 = A.sq("a1"), h1 = A.sq("h1"), a8 = A.sq("a8"), fileDir = h1.clone().sub(a1).normalize(), rankDir = a8.clone().sub(a1).normalize();
     const sq = a1.distanceTo(A.sq("b1")), mid = a1.clone().add(h1).multiplyScalar(0.5), mid8 = a8.clone().add(A.sq("h8")).multiplyScalar(0.5);
@@ -677,7 +677,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
         R.makeRotationY(side === "w" ? 0 : Math.PI); S.makeScale(sc, sc, sc); M.makeTranslation(pos.x, tray.lip.y ?? tp.y, pos.z).multiply(R).multiply(S);
         for (const pt of tp.parts) {
           const k = pt.geo.id + "/" + pt.mat.id; let im = tray.meshes.get(k);
-          if (!im) { im = new T.InstancedMesh(pt.geo, pt.mat, 16); im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false; im.count = 0; A.board.add(im); tray.meshes.set(k, im); }
+          if (!im) { im = new T.InstancedMesh(pt.geo, pt.mat, 16); im.castShadow = true; im.receiveShadow = pt.rs; im.frustumCulled = false; im.count = 0; A.board.add(im); tray.meshes.set(k, im); }
           if (im.count < 16) { out.multiplyMatrices(toBoard, M).multiply(pt.rel); im.setMatrixAt(im.count++, out); }
         }
         newest = pos;
@@ -745,6 +745,31 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (w.t > 0.7 || !g.parent) { g.quaternion.copy(w.qb); if (rt && b) rt.scale.set(b.x, b.y, b.x); wob.splice(i, 1); }
     }
     return wob.length > 0;
+  }
+
+  /* ---------- shader warm-up: draw one real frame containing every capture effect, so no shader is built mid-fight ---------- */
+  const keep = []; let warmed = 0, boxG = null;
+  function warmUp() {
+    if (!ok || !A) return;
+    try {
+      const temps = [], R = A.renderer;
+      scorch(3.2, 3.2, 0.02, 0); const d = decals.pop(); if (d) { temps.push(d); keep.push(d.material); }
+      debris(3.3, 3.3, 1, 0.01);
+      const seen = new Set();
+      for (const g of [...A.group.children, A.board]) g.traverse(m => { // the fade-out (transparent) look of every piece and board material
+        if (!m.isMesh || m.isInstancedMesh || !m.material?.isMeshStandardMaterial || seen.has(m.material.id)) return; seen.add(m.material.id);
+        boxG ||= new T.Box(0.1, 0.1, 0.1);
+        for (const geo of [m.geometry, boxG]) for (const side of new Set([m.material.side, 2])) for (const tr of [true, false]) { // every look a captured piece or shard can take
+          for (const sp of side === 2 && tr ? [false, true] : [false]) {
+          const mt = m.material.clone(); mt.side = side; mt.transparent = tr; mt.forceSinglePass = sp; if (tr) mt.opacity = 0.5; keep.push(mt);
+          const im = new T.InstancedMesh(geo, mt, 1); im.castShadow = m.castShadow || geo === boxG; im.receiveShadow = m.receiveShadow || geo === boxG; im.frustumCulled = false;
+          im.position.set(0, -50, 0); A.scene.add(im); temps.push(im); }
+        }
+      });
+      R.shadowMap.needsUpdate = true; draw();
+      for (const o of temps) o.parent?.remove(o);
+      warmed++; dirty = true; wake();
+    } catch (e) { console.warn("warmUp", e); }
   }
 
   /* ---------- loop ---------- */
@@ -840,7 +865,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     A.board.traverse(o => { const w = o.geometry?.parameters?.width; if (!o.isMesh || !w) return; if (Math.abs(w - 0.993) < 0.01) squares.push(o); else if (w > 8 && o.material?.color && o.material.metalness < 0.5) frames.push(o); });
     const fm = [...new Set(frames.map(m => m.material))];
     tex("wood.jpg", true, t => { t.repeat.set(3, 1); for (const m of fm) { m.map = t; m.color.setHex(0xffffff); m.roughness = 0.38; m.needsUpdate = true; } });
-    if (!coarse) tex("env.jpg", true, t => { t.mapping = 303; try { const pm = new T.PMREM(A.renderer); A.scene.environment = pm.fromEquirectangular(t).texture; A.scene.environmentIntensity = 0.32; pm.dispose(); } catch (e) { console.warn("env", e); } });
+    if (!coarse) tex("env.jpg", true, t => { t.mapping = 303; try { const pm = new T.PMREM(A.renderer); A.scene.environment = pm.fromEquirectangular(t).texture; A.scene.environmentIntensity = 0.32; pm.dispose(); setTimeout(warmUp, 300); } catch (e) { console.warn("env", e); } });
   }
 
   /* ---------- public API ---------- */
@@ -850,6 +875,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     presets: PRESETS,
     pixelRatio,
     zoom: t => t < 1.2 ? 0.95 : 0.96,
+    _gl: () => A && A.renderer,
     ovRes: () => coarse || !P().bloom ? 1 : Math.min(1.45, devicePixelRatio || 1),
     init(api) {
       A = api; T = api.T;
@@ -880,10 +906,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       api.scene.traverse(o => { if (!o.isDirectionalLight) return; const warm = o.color.equals(C(0xff713d)); if (warm || o.color.equals(C(0xb0caff))) lights.push({ o, base: o.intensity, amp: warm ? 0.09 : 0.03, ph: Math.random() * 6 }); });
       setupPost();
       dressBoard();
-      try { // warm up: build and compile every effect's shader now, so the first capture never hitches
-        scorch(0, 60, 0.01, 0); debris(0, 60, 1, 0); A.renderer.compile(A.scene, A.camera);
-        const d = decals.pop(); if (d) { A.board.remove(d); d.geometry.dispose(); d.material.dispose(); }
-      } catch (e) {}
+      setTimeout(warmUp, 1200);
       wake();
     },
     render() { dirty = true; if (!A) return; if (!ok) { A.renderer.render(A.scene, A.camera); return; } wake(); },

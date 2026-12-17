@@ -163,12 +163,12 @@ header nav button{min-width:44px;min-height:44px}
 #announcer.big.show{animation-duration:2.2s}
 @keyframes annIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(-6deg)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(2deg)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}100%{opacity:0;transform:translate(-50%,-58%) scale(1.1)}}
 .film #announcer{top:22%}
-#fxflash{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;mix-blend-mode:screen}
+#fxflash{position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;will-change:opacity;contain:strict}
 #fxflash.on{animation:fxf .45s ease-out}
 @keyframes fxf{0%{opacity:.32}100%{opacity:0}}
 #finisher{position:fixed;left:50%;top:40%;z-index:7;pointer-events:none;opacity:0;white-space:nowrap;font:900 clamp(30px,9vw,84px)/1 Georgia,serif;letter-spacing:4px;color:#fff;transform:translate(-50%,-50%) skewX(-8deg);-webkit-text-stroke:2px #1a0505;text-shadow:0 0 18px var(--c),0 0 46px var(--c),0 6px 0 #2a0808,0 10px 18px #000}
 #finisher.on{animation:fin 2.2s cubic-bezier(.2,1.5,.3,1) forwards}
-@keyframes fin{0%{opacity:0;transform:translate(-50%,-50%) skewX(-8deg) scale(3);filter:blur(6px)}12%{opacity:1;transform:translate(-50%,-50%) skewX(-8deg) scale(.92);filter:blur(0)}18%{transform:translate(-50%,-50%) skewX(-8deg) scale(1.04)}24%,78%{transform:translate(-50%,-50%) skewX(-8deg) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) skewX(-8deg) scale(1.15);letter-spacing:12px}}
+@keyframes fin{0%{opacity:0;transform:translate(-50%,-50%) skewX(-8deg) scale(3)}12%{opacity:1;transform:translate(-50%,-50%) skewX(-8deg) scale(.92)}18%{transform:translate(-50%,-50%) skewX(-8deg) scale(1.04)}24%,78%{transform:translate(-50%,-50%) skewX(-8deg) scale(1)}100%{opacity:0;transform:translate(-50%,-50%) skewX(-8deg) scale(1.22)}}
 /* chess-app style layout (phones): full-width player bars above/below the board, move strip, icon bar */
 @media(max-aspect-ratio:6/5){
  body:not(.home) aside{left:3%!important;right:3%!important;width:94%!important;display:grid!important;grid-template-columns:auto 1fr auto;align-items:center;column-gap:10px;padding:6px 8px!important;min-height:0!important;border-radius:14px!important;background:#120a0ddd!important;backdrop-filter:blur(6px)}
@@ -265,3 +265,5 @@ footer button{flex:1;height:46px!important;padding:0 6px!important;font-size:13p
 .rvRow b{font:700 16px system-ui}.rvRow span{font-size:13px}.rvRow i{font-style:normal;display:inline-block;min-width:26px;font-weight:800;margin-right:6px}
 .best i{color:#7cf0b4}.good i{color:#9fd8ff}.inacc i{color:#ffd36e}.mistake i{color:#ff9a4a}.blunder i{color:#ff5a4a}
 .rvList{display:grid;gap:4px}.rvMv{display:flex;gap:8px;align-items:center;font-size:13px;padding:6px 8px;border-radius:9px;background:#160c0fb0}.rvMv i{font-style:normal;font-weight:800;min-width:24px}
+
+#finisher,#announcer{will-change:transform,opacity;contain:layout style;backface-visibility:hidden}
