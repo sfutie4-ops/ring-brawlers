@@ -61,6 +61,7 @@
   }
   function enterGame() {
     document.body.classList.remove("home");
+    if (!get("tip", 0)) { put("tip", 1); setTimeout(() => toast("<b>How to play:</b> tap a piece, then tap a glowing dot to move. ☰ opens the menu.", { time: 6000, key: "tip" }), 900); }
     FX().attract(false);
     cur = null;
     G().refresh();
@@ -222,10 +223,10 @@
   }
   function vSettings() {
     const S = FX().settings, st = FX().stats(), P = FX().presets;
-    const desc = { ultra: "4K: bloom, 3× resolution, best effects", high: "Bloom, 2× HD resolution", balanced: "Smooth on phones, 1.5× resolution", battery: "Renders only when something moves" };
-    const p = panel("Settings", `<h3>Graphics</h3><div class="levels">${Object.keys(P).map(k => `<button class="opt" data-q="${k}" aria-pressed="${S.quality === k}"><b>${P[k].label}</b><small>${desc[k]}</small></button>`).join("")}</div>
-      <h3>Frame rate <small class="hz">screen ≈ ${st.hz} Hz</small></h3><div class="chips">${[[0, "Native max"], [120, "120"], [60, "60"], [30, "30"]].map(([v, t]) => `<button class="chip" data-fps="${v}" aria-pressed="${S.fps === v}">${t}</button>`).join("")}</div>
-      <p class="note">Native max follows your display — 60, 120, 144, 240 Hz or higher. Resolution adapts automatically if frames drop.</p>
+    const desc = { hd: "Sharp 2× picture · smoothest on phones", uhd: "2.5× picture + glow and light effects", "4k": "3× picture · every effect at maximum" };
+    const p = panel("Settings", `<h3>Picture quality</h3><div class="levels">${Object.keys(P).map(k => `<button class="opt" data-q="${k}" aria-pressed="${S.quality === k}"><b>${P[k].label}</b><small>${desc[k]}</small></button>`).join("")}</div>
+      <h3>Smoothness <small class="hz">your screen ≈ ${st.hz} Hz</small></h3><div class="chips">${[[0, "Max (144Hz+)"], [120, "120"], [60, "60"]].map(([v, t]) => `<button class="chip" data-fps="${v}" aria-pressed="${S.fps === v}">${t}</button>`).join("")}</div>
+      <p class="note">Max uses your screen's full refresh rate. If a phone can't keep up, the picture adjusts slightly so play stays smooth.</p>
       <div class="toggles">
         <button class="tog" id="sMeter" aria-pressed="${S.meter}">FPS meter</button>
         <button class="tog" id="sMotion" aria-pressed="${S.motion === "reduced"}">Reduce motion</button>

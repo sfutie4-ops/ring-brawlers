@@ -6,16 +6,17 @@
   "use strict";
   const KEY = "eclipse.gfx.v2";
   const PRESETS = {
-    ultra: { dpr: 3, bloom: true, fx: 1, living: true, label: "Ultra" },
-    high: { dpr: 2, bloom: true, fx: 0.85, living: true, label: "High" },
-    balanced: { dpr: 1.75, bloom: false, fx: 0.65, living: true, label: "Balanced" },
-    battery: { dpr: 1.25, bloom: false, fx: 0.4, living: false, label: "Battery saver" }
+    hd: { dpr: 2, bloom: false, fx: 0.7, living: true, label: "HD" },
+    uhd: { dpr: 2.5, bloom: true, fx: 0.85, living: true, label: "Ultra HD" },
+    "4k": { dpr: 3, bloom: true, fx: 1, living: true, label: "4K" }
   };
   const coarse = matchMedia("(pointer: coarse)").matches;
   const reducedOS = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let S = { quality: coarse ? "balanced" : "high", fps: 0, meter: false, motion: reducedOS ? "reduced" : "full" };
+  let S = { quality: coarse ? "hd" : "uhd", fps: 0, meter: false, motion: reducedOS ? "reduced" : "full" };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
-  if (!PRESETS[S.quality]) S.quality = "high";
+  S.quality = { battery: "hd", balanced: "hd", high: "uhd", ultra: "4k" }[S.quality] || S.quality;
+  if (!PRESETS[S.quality]) S.quality = coarse ? "hd" : "uhd";
+  if (S.fps && S.fps < 60) S.fps = 0;
   const P = () => PRESETS[S.quality];
   const calm = () => S.motion === "reduced";
 
@@ -559,7 +560,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       frames = 0; meterT = ts;
     }
   }
-  function pixelRatio() { return Math.max(1, Math.min(devicePixelRatio || 1, P().dpr) * dyn); }
+  function pixelRatio() { const top = Math.min(devicePixelRatio || 1, P().dpr); return Math.max(Math.min(top, 1.5), top * dyn); }
 
   /* ---------- public API ---------- */
   window.ECFX = {
