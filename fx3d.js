@@ -117,7 +117,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     sys.head = (i + 1) % sys.max;
     if (sys.d0 < 0) sys.d0 = i;
     sys.dn++;
-    a.aP[o] = p.x; a.aP[o + 1] = p.y; a.aP[o + 2] = p.z; a.aP[o + 3] = now + d;
+    a.aP[o] = p.x; a.aP[o + 1] = p.y + (A.board.position.y - (A.board.userData.fy || 0)); a.aP[o + 2] = p.z; a.aP[o + 3] = now + d;
     a.aV[o] = p.vx || 0; a.aV[o + 1] = p.vy || 0; a.aV[o + 2] = p.vz || 0; a.aV[o + 3] = p.life;
     a.aC[o] = c.r; a.aC[o + 1] = c.g; a.aC[o + 2] = c.b; a.aC[o + 3] = p.a ?? 1;
     a.aS[o] = p.s0; a.aS[o + 1] = p.s1 ?? p.s0; a.aS[o + 2] = p.drag || 0; a.aS[o + 3] = p.grav || 0;
