@@ -200,6 +200,38 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     flt.vx += z * 0.08 + (Math.random() - 0.5) * 0.9; flt.vz -= x * 0.08 + (Math.random() - 0.5) * 0.9;
     for (let i = 0; i < qty(10); i++) { const th = Math.random() * 6.2832; emit(ADD, { x, y: 0.02, z, vx: Math.cos(th) * 2.6, vz: Math.sin(th) * 2.6, vy: 0.05, life: 0.5, c: C(c2), s0: 0.12, s1: 0.02, drag: 3, k: 1, str: 0.6 }); }
   }
+  // signature 3D attack effect per piece type
+  function signature(type, from, to) {
+    const x = to.x, z = to.z, fx = from.x, fz = from.z, n = qty(1);
+    if (type === "n") { // lightning: jagged bolts from attacker to target
+      for (let b = 0; b < 3; b++) { let px = fx, pz = fz, py = 0.6;
+        for (let i = 1; i <= 14; i++) { const u = i / 14, jx = (Math.random() - 0.5) * 0.35, jz = (Math.random() - 0.5) * 0.35;
+          const nx = fx + (x - fx) * u + jx * (1 - u * u), nz = fz + (z - fz) * u + jz * (1 - u * u), ny = 0.6 + Math.sin(u * 3.14) * 0.5;
+          for (let k = 0; k < 3; k++) glow(px + (nx - px) * k / 3, py + (ny - py) * k / 3, pz + (nz - pz) * k / 3, k ? 0x6affff : 0xffffff, 0.09, 0.03, 0.28, 1, b * 0.08);
+          px = nx; pz = nz; py = ny; } }
+      sparks(x, 0.3, z, qty(30), [0x6affff, 0x008cff, 0xffffff], 3, 0.7, { up: 0.1, size: 0.07 });
+    } else if (type === "b") { // holy light pillar
+      for (let i = 0; i < qty(60); i++) { const th = Math.random() * 6.2832, r = rnd(0, 0.35);
+        emit(ADD, { x: x + Math.cos(th) * r, y: rnd(0, 0.3), z: z + Math.sin(th) * r, vy: rnd(1.5, 4), life: rnd(0.6, 1.1), c: C(i % 3 ? 0xa0edff : 0xffffff), s0: rnd(0.08, 0.16), s1: 0.02, drag: 0.6, k: 1, str: 0.3, delay: rnd(0, 0.25) }); }
+      ring(x, z, 0xa0edff, 0.3, 1.4, 0.9, 0.9); ring(x, z, 0xffffff, 0.2, 0.8, 0.6, 0.8, 0.15);
+    } else if (type === "r") { // stone quake: debris + heavy ground waves
+      for (let i = 0; i < qty(26); i++) { const th = Math.random() * 6.2832, sp = rnd(1, 2.6);
+        emit(SMK, { x, y: 0.1, z, vx: Math.cos(th) * sp, vy: rnd(1.5, 3), vz: Math.sin(th) * sp, life: rnd(0.8, 1.3), c: C(i % 2 ? 0x5a4640 : 0x7a6255), a: 0.95, s0: rnd(0.06, 0.12), s1: 0.05, grav: 7, drag: 0.4, k: 2, spin: rnd(-6, 6) }); }
+      for (let k = 0; k < 3; k++) ring(x, z, k ? 0xffac42 : 0xe03b12, 0.3, 2.2 + k * 0.6, 0.7 + k * 0.15, 0.8 - k * 0.2, k * 0.12);
+      shake(0.4);
+    } else if (type === "q") { // void vortex: spiral in, then nova
+      for (let i = 0; i < qty(70); i++) { const th = i * 0.55, r = 1.4 - i / 70;
+        emit(ADD, { x: x + Math.cos(th) * r, y: 0.15 + i * 0.012, z: z + Math.sin(th) * r, vx: -Math.cos(th) * r * 2.2 - Math.sin(th) * 1.2, vz: -Math.sin(th) * r * 2.2 + Math.cos(th) * 1.2, life: 0.5, c: C(i % 2 ? 0xa432ff : 0xff89ec), s0: 0.1, s1: 0.03, drag: 0.5, k: 0 }); }
+      glow(x, 0.4, z, 0xff89ec, 0.2, 2, 0.5, 0.9, 0.45); sparks(x, 0.4, z, qty(40), [0xa432ff, 0xff89ec, 0xffffff], 3.8, 0.8, { up: -1, size: 0.08, delay: 0.45 });
+    } else if (type === "k") { // golden crown nova
+      for (let k = 0; k < 4; k++) ring(x, z, k % 2 ? 0xfff5a1 : 0xffac24, 0.2, 1.4 + k * 0.5, 0.8, 0.9, k * 0.1, 0.02 + k * 0.15);
+      for (let i = 0; i < 16; i++) { const th = i / 16 * 6.2832; emit(ADD, { x, y: 0.4, z, vx: Math.cos(th) * 3, vz: Math.sin(th) * 3, life: 0.5, c: C(0xfff5a1), s0: 0.14, s1: 0.02, drag: 2, k: 1, str: 0.8 }); }
+    } else { // pawn: fire slash
+      for (let i = 0; i < qty(40); i++) { const u = i / 40 - 0.5;
+        emit(ADD, { x: x + u * 1.1, y: 0.3 + u * 0.6, z: z - u * 0.3, vy: rnd(0.2, 0.9), life: rnd(0.4, 0.8), c: C(i % 3 ? 0xff4a13 : 0xffcf4f), s0: rnd(0.1, 0.18), s1: 0.02, drag: 1, k: 4, delay: i * 0.004 }); }
+      sparks(x, 0.3, z, qty(24), [0xff4a13, 0xffcf4f], 2.4, 0.9, { up: 0.3, size: 0.07 });
+    }
+  }
   function celebrate(winSq, loseSq) {
     if (!winSq) return;
     const w = A.sq(winSq), l = loseSq ? A.sq(loseSq) : null, gold = [0xffd76b, 0xfff1b8, 0xffa733, 0xffffff];
@@ -498,15 +530,15 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       const f = mv.__fx || (mv.__fx = { foot: 0, last: null, landed: false, boom: false });
       if (x < 0.02) { f.landed = false; f.boom = false; }
       const p = g.position;
-      if (!f.tilt) { f.tilt = true; const d = dest.clone().sub(g.position); const L = d.length() || 1; flt.gx = -d.z / L * 0.09; flt.gz = d.x / L * 0.09; }
+      if (!f.tilt) { f.tilt = true; f.start = g.position.clone(); const d = dest.clone().sub(g.position); const L = d.length() || 1; flt.gx = -d.z / L * 0.09; flt.gz = d.x / L * 0.09; }
       if (!f.last || f.last.distanceToSquared(p) > 0.004) { trail(p, type); (f.last ||= p.clone()).copy(p); }
       if (capture && !f.boom && Math.random() < 0.7) { const [c1, c2] = PAL[type] || PAL.p, th = Math.random() * 6.2832, r = rnd(0.2, 0.45);
         emit(ADD, { x: p.x + Math.cos(th) * r, y: rnd(0.1, 0.7), z: p.z + Math.sin(th) * r, vx: -Math.cos(th) * 0.5, vy: rnd(0.3, 0.9), vz: -Math.sin(th) * 0.5, life: rnd(0.5, 0.9), c: C(Math.random() < 0.5 ? c1 : c2), s0: rnd(0.08, 0.14), s1: 0.01, drag: 1.5, k: 4 }); }
       if (g.footfall && g.footfall !== f.foot) { f.foot = g.footfall; dust(p.x, p.z, qty(3), 0xc9a27c, 0.09, 0.35); }
-      if (capture && foe && !f.boom && (foe.breakup || !foe.visible || foe.scale.x < 0.55)) { f.boom = true; captureBurst(cap || dest, type, foe.userData?.t); }
+      if (capture && foe && !f.boom && (foe.breakup || !foe.visible || foe.scale.x < 0.55)) { f.boom = true; captureBurst(cap || dest, type, foe.userData?.t); signature(type, p, cap || dest); }
       if (x >= 1 && !f.landed) {
         f.landed = true;
-        if (capture && !f.boom) { f.boom = true; captureBurst(cap || dest, type, foe?.userData?.t); }
+        if (capture && !f.boom) { f.boom = true; captureBurst(cap || dest, type, foe?.userData?.t); signature(type, f.start || p, cap || dest); }
         else land(dest, type, "rqk".includes(type));
         flt.vx += (Math.random() - 0.5) * 0.7; flt.vz += (Math.random() - 0.5) * 0.7;
       }
@@ -531,7 +563,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       wake();
     },
     celebrate(winSq, loseSq) { if (ok) celebrate(winSq, loseSq); },
-    burst(sq, type = "q") { if (ok) { captureBurst(A.sq(sq), type, "p"); wake(); } },
+    burst(sq, type = "q") { if (ok) { const v = A.sq(sq); captureBurst(v, type, "p"); signature(type, v.clone().add(new T.Vector3(-2, 0, 1)), v); wake(); } },
     shake(a) { shake(a); wake(); },
     attract(on) {
       if (attract === !!on) return;
