@@ -25,6 +25,7 @@
   let now = performance.now() / 1000 - t0 / 1000, autoCap = 0, dyn = 1, bloomOff = false, attract = false, attractA = 0, flipped = false;
   let shakeAmt = 0, frames = 0, meterT = 0, meterEl = null, deltas = [], slowT = 0, fastT = 0, hz = 60;
   const st = { sel: null, check: null, mateKey: "", checkT: 0, emberT: 0 };
+  const noiseU = { value: null };
   const uTime = { value: 0 }, uBoost = { value: 1 }, uWind = { value: 0.12 }, uShock = { value: null };
 
   /* ---------- shaders ---------- */
@@ -56,11 +57,11 @@ a*=vC.a;if(a<0.004)discard;gl_FragColor=vec4(vC.rgb*a,a);
 #include <colorspace_fragment>
 }`;
   const RIM_V = `varying vec2 vP;void main(){vec4 w=modelMatrix*vec4(position,1.0);vP=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}`;
-  const RIM_F = `uniform float uTime;uniform float uI;uniform float uBoost;uniform vec3 uCol;uniform vec3 uHot;varying vec2 vP;
+  const RIM_F = `uniform sampler2D tN;uniform float uTime;uniform float uI;uniform float uBoost;uniform vec3 uCol;uniform vec3 uHot;varying vec2 vP;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 q=abs(vP)-vec2(4.28);float d=length(max(q,0.0))+min(max(q.x,q.y),0.0);if(d<0.0)discard;
-float g=exp(-d*3.4);float fl=n(vP*1.7+vec2(uTime*0.35,-uTime*0.22))*0.6+n(vP*4.3-uTime*0.7)*0.4;
+float g=exp(-d*3.4);float fl=texture2D(tN,vP*0.06+vec2(uTime*0.012,-uTime*0.008)).r*0.6+texture2D(tN,vP*0.15-uTime*0.02).b*0.4;fl=clamp((fl-0.3)*2.2,0.0,1.0);
 float a=g*(0.3+0.7*fl)*uI;if(a<0.003)discard;gl_FragColor=vec4(mix(uCol,uHot,g*fl)*a*uBoost,a);
 #include <colorspace_fragment>
 }`;
@@ -100,15 +101,12 @@ col=mix(col,hot*1.8*uBoost,g);gl_FragColor=vec4(col*a,a);
 #include <colorspace_fragment>
 }`;
   const LAVA_V = `varying vec2 vP;void main(){vec4 w=modelMatrix*vec4(position,1.0);vP=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}`;
-  const LAVA_F = `uniform float uTime;uniform float uBoost;varying vec2 vP;
-float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-float fbm(vec2 p){float v=0.0,a=0.5;for(int i=0;i<OCT;i++){v+=a*n(p);p=p*2.07+vec2(1.7,9.2);a*=0.5;}return v;}
-void main(){float d=length(vP);vec2 p=vP*0.32;float t=uTime*0.06;
-vec2 w=vec2(fbm(p+vec2(t,-t*0.7)),fbm(p+vec2(-t*0.8,t)+4.1));float f=fbm(p*1.6+w*2.2+t);
+  const LAVA_F = `uniform float uTime;uniform float uBoost;uniform sampler2D tN;varying vec2 vP;
+void main(){float d=length(vP);vec2 uv=vP*0.022;float t=uTime*0.012;
+vec2 w=texture2D(tN,uv*0.7+vec2(t,-t*0.7)).gb-0.5;float f=texture2D(tN,uv+w*0.45+vec2(t*0.6,t*0.3)).r;float dt=texture2D(tN,uv*4.0-t).b;
 float pool=1.0-smoothstep(0.24,0.3,f);float crack=1.0-smoothstep(0.0,0.03,abs(f-0.46+0.04*sin(uTime*0.7+d)));float pulse=0.75+0.25*sin(uTime*1.3+f*9.0);
 vec3 hot=mix(vec3(1.0,0.18,0.02),vec3(1.0,0.6,0.15),smoothstep(0.1,0.3,f))*pulse*(0.55+0.35*uBoost);
-vec3 col=vec3(0.05,0.016,0.012)*(0.5+1.2*fbm(p*5.0));col=mix(col,hot,pool)+hot*crack*0.8;
+vec3 col=vec3(0.05,0.016,0.012)*(0.5+1.2*dt);col=mix(col,hot,pool)+hot*crack*0.8;
 col+=vec3(1.0,0.3,0.05)*exp(-max(d-5.0,0.0)*0.6)*0.12;
 float a=(1.0-smoothstep(7.0,17.0,d))*0.8;if(a<0.01)discard;gl_FragColor=vec4(col*a,a);
 #include <colorspace_fragment>
@@ -678,7 +676,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (pendingPR) { pendingPR = false; A.renderer.setPixelRatio(pixelRatio()); needs = true; }
       if (needs) {
         const R = A.renderer;
-        R.shadowMap.needsUpdate = dirty || ((cbs.length > 0 || busyNow || st.sel != null) && (!coarse || (frames & 1) === 0));
+        R.shadowMap.needsUpdate = dirty || ((cbs.length > 0 || busyNow) && (frames & 1) === 0) || (st.sel != null && frames % 4 === 0);
         draw(); frames++;
         if (cap || P().living) adapt(raw_dt);
       }
@@ -727,18 +725,9 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     img.src = url;
   }
   function dressBoard() {
+    tex("lava_noise.png", false, t => { noiseU.value = t; });
     const squares = [], frames = [];
     A.board.traverse(o => { const w = o.geometry?.parameters?.width; if (!o.isMesh || !w) return; if (Math.abs(w - 0.993) < 0.01) squares.push(o); else if (w > 8 && o.material?.color && o.material.metalness < 0.5) frames.push(o); });
-    for (const m of squares) { // one continuous slab of marble across all 64 squares
-      const pos = m.geometry.attributes.position, uv = m.geometry.attributes.uv;
-      for (let i = 0; i < uv.count; i++) uv.setXY(i, (pos.getX(i) + m.position.x) / 8 + 0.5, (pos.getZ(i) + m.position.z) / 8 + 0.5);
-      uv.needsUpdate = true;
-    }
-    const mats = [...new Set(squares.map(m => m.material))];
-    const light = mats.find(m => m.color.r > 0.4), dark = mats.find(m => m.color.r <= 0.4);
-    tex("marble_n.jpg", false, n => { for (const m of mats) { m.normalMap = n; m.normalScale.set(0.35, 0.35); m.needsUpdate = true; } });
-    if (light) tex("marble_light.jpg", true, t => { light.map = t; light.color.setHex(0xb8a284); light.roughness = 0.5; light.metalness = 0; light.needsUpdate = true; });
-    if (dark) tex("marble_dark.jpg", true, t => { dark.map = t; dark.color.setHex(0xffffff); dark.roughness = 0.42; dark.metalness = 0; dark.needsUpdate = true; });
     const fm = [...new Set(frames.map(m => m.material))];
     tex("wood.jpg", true, t => { t.repeat.set(3, 1); for (const m of fm) { m.map = t; m.color.setHex(0xffffff); m.roughness = 0.38; m.needsUpdate = true; } });
     if (!coarse) tex("env.jpg", true, t => { t.mapping = 303; try { const pm = new T.PMREM(A.renderer); A.scene.environment = pm.fromEquirectangular(t).texture; A.scene.environmentIntensity = 0.32; pm.dispose(); } catch (e) { console.warn("env", e); } });
@@ -762,11 +751,11 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       api.renderer.shadowMap.autoUpdate = false;
       api.scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) o.shadow.mapSize.set(coarse ? 1536 : 3072, coarse ? 1536 : 3072); });
       ADD = system(coarse ? 1100 : 2600, 2); SMK = system(400, 1);
-      rim = new T.Mesh(new T.PlaneGeometry(12.5, 12.5), new T.ShaderMaterial({ uniforms: { uTime, uBoost, uI: { value: 1 }, uCol: { value: C(0xff3d0c).clone() }, uHot: { value: C(0xffb347).clone() } },
+      rim = new T.Mesh(new T.PlaneGeometry(12.5, 12.5), new T.ShaderMaterial({ uniforms: { uTime, uBoost, tN: noiseU, uI: { value: 1 }, uCol: { value: C(0xff3d0c).clone() }, uHot: { value: C(0xffb347).clone() } },
         vertexShader: RIM_V, fragmentShader: RIM_F, transparent: true, depthWrite: false, blending: 2, premultipliedAlpha: true }));
       rim.rotation.x = -Math.PI / 2; rim.position.y = -0.41; rim.visible = true; rim.renderOrder = 5; api.scene.add(rim);
       sel = rune(0xffc861); chk = rune(0xff2a1a);
-      const lavaMat = new T.ShaderMaterial({ uniforms: { uTime, uBoost }, vertexShader: LAVA_V, fragmentShader: LAVA_F, defines: { OCT: coarse ? 3 : 5 }, transparent: true, depthWrite: false, premultipliedAlpha: true });
+      const lavaMat = new T.ShaderMaterial({ uniforms: { uTime, uBoost, tN: noiseU }, vertexShader: LAVA_V, fragmentShader: LAVA_F, transparent: true, depthWrite: false, premultipliedAlpha: true });
       const sea = new T.Mesh(new T.PlaneGeometry(64, 64), lavaMat); sea.rotation.x = -Math.PI / 2; sea.position.y = LAVA_Y; sea.renderOrder = 1; api.scene.add(sea);
       fl.light = new T.PointLight(0xffaa55, 0, 6, 2); api.scene.add(fl.light);
       if (!coarse) try { // reflections: an environment of lava glow below, eclipse corona above, cool fill on the side
