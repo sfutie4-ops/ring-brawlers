@@ -724,7 +724,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (pendingPR) { pendingPR = false; A.renderer.setPixelRatio(pixelRatio()); needs = true; }
       if (needs) {
         const R = A.renderer;
-        const shT = ts - (tick.sh || 0) >= 15.5; R.shadowMap.needsUpdate = dirty || ((cbs.length > 0 || busyNow) && shT) || (st.sel != null && ts - (tick.sh || 0) >= 60);
+        const shT = true; R.shadowMap.needsUpdate = dirty || ((cbs.length > 0 || busyNow) && shT) || (st.sel != null && ts - (tick.sh || 0) >= 60);
         if (R.shadowMap.needsUpdate) tick.sh = ts;
         draw(); frames++;
         if (cap || P().living) adapt(raw_dt);
@@ -819,6 +819,10 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       api.scene.traverse(o => { if (!o.isDirectionalLight) return; const warm = o.color.equals(C(0xff713d)); if (warm || o.color.equals(C(0xb0caff))) lights.push({ o, base: o.intensity, amp: warm ? 0.09 : 0.03, ph: Math.random() * 6 }); });
       setupPost();
       dressBoard();
+      try { // warm up: build and compile every effect's shader now, so the first capture never hitches
+        scorch(0, 60, 0.01, 0); debris(0, 60, 1, 0); A.renderer.compile(A.scene, A.camera);
+        const d = decals.pop(); if (d) { A.board.remove(d); d.geometry.dispose(); d.material.dispose(); }
+      } catch (e) {}
       wake();
     },
     render() { dirty = true; if (!A) return; if (!ok) { A.renderer.render(A.scene, A.camera); return; } wake(); },
