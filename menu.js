@@ -223,7 +223,7 @@
     const S = FX().settings, st = FX().stats(), P = FX().presets;
     const desc = { hd: "Sharp 2× picture · smoothest on phones", uhd: "2.5× picture + glow and light effects", "4k": "3× picture · every effect at maximum" };
     const p = panel("Settings", `<h3>Picture quality</h3><div class="levels">${Object.keys(P).map(k => `<button class="opt" data-q="${k}" aria-pressed="${S.quality === k}"><b>${P[k].label}</b><small>${desc[k]}</small></button>`).join("")}</div>
-      <h3>Smoothness <small class="hz">your screen ≈ ${st.hz} Hz</small></h3><div class="chips">${[[0, "Max (144Hz+)"], [120, "120"], [60, "60"]].map(([v, t]) => `<button class="chip" data-fps="${v}" aria-pressed="${S.fps === v}">${t}</button>`).join("")}</div>
+      <h3>Smoothness <small class="hz">your screen ≈ ${st.hz} Hz</small></h3><div class="chips">${[[0, "Max"], [144, "144"], [120, "120"], [60, "60"]].map(([v, t]) => `<button class="chip" data-fps="${v}" aria-pressed="${S.fps === v}">${t}</button>`).join("")}</div>
       <p class="note">Max uses your screen's full refresh rate. If a phone can't keep up, the picture adjusts slightly so play stays smooth.</p>
       <div class="toggles">
         <button class="tog" id="sMeter" aria-pressed="${S.meter}">FPS meter</button>

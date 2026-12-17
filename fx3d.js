@@ -641,6 +641,53 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     if (ox || oy || px || pz) { Cm.position.x -= ox + px; Cm.position.y -= oy + py; Cm.position.z -= pz; Cm.updateMatrixWorld(); }
   }
 
+  /* ---------- captured pieces line up on the capturer's side of the table ---------- */
+  const TPL = {}, tray = { key: "", meshes: new Map(), n: 0 };
+  function grabTemplates() {
+    const g0 = A.group; if (!g0) return;
+    for (const g of g0.children) { const u = g.userData; if (!u?.t || !u.c || TPL[u.c + u.t] || !g.visible || g.breakup || g.scale.x < 0.9) continue;
+      g.updateMatrixWorld(true); const inv = new T.Mat4().copy(g.matrixWorld).invert(), parts = [];
+      g.traverse(m => { if (m.isMesh && m.visible && m.castShadow && m.geometry && m.material) parts.push({ geo: m.geometry, mat: m.material, rel: new T.Mat4().multiplyMatrices(inv, m.matrixWorld) }); });
+      if (parts.length) TPL[u.c + u.t] = { parts, y: g.position.y };
+    }
+  }
+  function trays(chess) {
+    grabTemplates();
+    const cap = { w: [], b: [] }, ORD = "qrbnp";
+    for (const m of chess.history({ verbose: true })) if (m.captured) cap[m.color].push(m.captured);
+    for (const k in cap) cap[k].sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
+    const key = cap.w.join("") + "|" + cap.b.join("");
+    if (key === tray.key) return; const grew = key.length > tray.key.length; tray.key = key;
+    for (const im of tray.meshes.values()) im.count = 0;
+    const a1 = A.sq("a1"), h1 = A.sq("h1"), a8 = A.sq("a8"), fileDir = h1.clone().sub(a1).normalize(), rankDir = a8.clone().sub(a1).normalize();
+    const sq = a1.distanceTo(A.sq("b1")), mid = a1.clone().add(h1).multiplyScalar(0.5), mid8 = a8.clone().add(A.sq("h8")).multiplyScalar(0.5);
+    A.board.updateMatrixWorld(true); A.group.updateMatrixWorld(true);
+    const toBoard = new T.Mat4().copy(A.board.matrixWorld).invert().multiply(A.group.matrixWorld);
+    if (!tray.lip) { let W = 0, top = 0; A.board.traverse(o => { const g = o.geometry?.parameters; if (o.isMesh && g?.width > 8 && g.width > W && g.height < 2) { W = g.width; const v = new T.Vector3(0, g.height / 2, 0); o.updateMatrixWorld(true); v.applyMatrix4(o.matrixWorld); top = v.y; } });
+      const gi = new T.Mat4().copy(A.group.matrixWorld).invert(), v = new T.Vector3(0, top, 0).applyMatrix4(gi);
+      tray.lip = W ? { out: (W / 2 - 4 * sq) / 2 + 0.5 * sq, y: v.y } : { out: 0.98 * sq, y: null }; }
+    const sc = 0.6, gap = sq * 0.5, M = new T.Mat4(), S = new T.Mat4(), R = new T.Mat4(), out = new T.Mat4();
+    let newest = null;
+    for (const side of ["w", "b"]) {
+      const list = cap[side], foe = side === "w" ? "b" : "w", home = side === "w" ? mid : mid8, out1 = side === "w" ? -1 : 1;
+      list.forEach((t, i) => {
+        const tp = TPL[foe + t]; if (!tp) return;
+        const off = (i - (list.length - 1) / 2) * gap * (side === "w" ? 1 : -1);
+        const pos = home.clone().addScaledVector(rankDir, out1 * tray.lip.out).addScaledVector(fileDir, off);
+        R.makeRotationY(side === "w" ? 0 : Math.PI); S.makeScale(sc, sc, sc); M.makeTranslation(pos.x, tray.lip.y ?? tp.y, pos.z).multiply(R).multiply(S);
+        for (const pt of tp.parts) {
+          const k = pt.geo.id + "/" + pt.mat.id; let im = tray.meshes.get(k);
+          if (!im) { im = new T.InstancedMesh(pt.geo, pt.mat, 16); im.castShadow = true; im.receiveShadow = false; im.frustumCulled = false; im.count = 0; A.board.add(im); tray.meshes.set(k, im); }
+          if (im.count < 16) { out.multiplyMatrices(toBoard, M).multiply(pt.rel); im.setMatrixAt(im.count++, out); }
+        }
+        newest = pos;
+      });
+    }
+    for (const im of tray.meshes.values()) { im.visible = im.count > 0; im.instanceMatrix.needsUpdate = true; }
+    if (grew && newest) for (let i = 0; i < qty(10); i++) emit(ADD, { x: newest.x + rnd(-0.15, 0.15), y: rnd(0.05, 0.35), z: newest.z + rnd(-0.15, 0.15), vx: rnd(-0.3, 0.3), vy: rnd(0.4, 1.1), vz: rnd(-0.3, 0.3), life: rnd(0.4, 0.8), c: C(Math.random() < 0.5 ? 0xffd76b : 0xfff1b8), s0: rnd(0.05, 0.1), s1: 0.01, drag: 1.4, k: 5 });
+    dirty = true; A.renderer.shadowMap.needsUpdate = true; wake();
+  }
+
   /* ---------- loop ---------- */
   function wake() { if (!running) { running = true; requestAnimationFrame(tick); } }
   let frozen = false, sdt = 1 / 60, tscale = 1, slowMo = 0, vts = 0, punch = 0, punchAt = null;
@@ -698,7 +745,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     if (med > target * 1.35) { slowT += d; fastT = 0; } else if (med < target * 1.08) { fastT += d; slowT = 0; }
     if (slowT > 650) {
       slowT = 0; deltas.length = 0;
-      if (dyn > 0.62) { dyn = Math.max(0.6, dyn - 0.1); resize(); } else if (P().bloom && !bloomOff) bloomOff = true; else if (!S.fps && !autoCap && hz > 60) autoCap = 60;
+      if (P().bloom && !bloomOff) bloomOff = true; else if (dyn > 0.52) { dyn = Math.max(0.5, dyn - 0.08); resize(); }
     } else if (fastT > 6000 && (dyn < 1 || bloomOff)) {
       fastT = 0; deltas.length = 0;
       if (autoCap) autoCap = 0; else if (bloomOff) bloomOff = false; else { dyn = Math.min(1, dyn + 0.05); resize(); }
@@ -801,6 +848,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (!ok) return;
       st.sel = selSq || null;
       const hv = chess.history({ verbose: true }), lastM = hv.at(-1);
+      if (!window.ECGAME?.busy?.()) try { trays(chess); } catch (e) { console.warn("trays", e); }
       if (hv.length !== st.annPly) {
         if (hv.length > (st.annPly || 0) && lastM && !(window.ECGAME?.busy?.())) {
           st.streak ||= { w: 0, b: 0 };

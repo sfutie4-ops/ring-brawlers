@@ -13,8 +13,6 @@
   };
   const MATE = 100000;
   function evaluate(c) { // from the side to move
-    if (c.isCheckmate()) return -MATE;
-    if (c.isDraw()) return 0;
     let s = 0, r = 0;
     for (const row of c.board()) { let f = 0; for (const p of row) { if (p) { const i = p.color === "w" ? r * 8 + f : (7 - r) * 8 + f; s += (p.color === "w" ? 1 : -1) * (V[p.type] + PST[p.type][i]); } f++; } r++; }
     return c.turn() === "w" ? s : -s;
@@ -31,9 +29,9 @@
     return a;
   }
   function search(c, depth, a, b) {
-    if (c.isGameOver()) return evaluate(c);
-    if (depth === 0) return quiesce(c, a, b, 3);
-    const ms = c.moves({ verbose: true }).sort((x, y) => (y.captured ? V[y.captured] : 0) - (x.captured ? V[x.captured] : 0));
+    if (depth === 0) return quiesce(c, a, b, 2);
+    const ms = c.moves({ verbose: true }); if (!ms.length) return c.inCheck() ? -MATE : 0;
+    ms.sort((x, y) => (y.captured ? V[y.captured] : 0) - (x.captured ? V[x.captured] : 0));
     let best = -Infinity;
     for (const m of ms) {
       c.move(m); const sc = -search(c, depth - 1, -b, -a); c.undo();
@@ -43,30 +41,36 @@
   }
   function root(c) { // best score + best move for the side to move
     let best = -Infinity, bm = null, a = -Infinity;
-    for (const m of c.moves({ verbose: true })) {
-      c.move(m); const sc = -search(c, 1, -Infinity, -a); c.undo();
+    const all = c.moves({ verbose: true });
+    if (!all.length) return { cp: c.inCheck() ? -MATE : 0, best: null };
+    for (const m of all) {
+      c.move(m); const sc = c.isCheckmate() ? MATE : -search(c, 0, -Infinity, -a); c.undo();
       if (sc > best) { best = sc; bm = m.san; } if (sc > a) a = sc;
     }
-    return { cp: bm ? best : evaluate(c), best: bm };
+    return { cp: best, best: bm };
   }
   const win = cp => 50 + 50 * (2 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(1500, cp)))) - 1);
   const CLS = [["best", "Best", "\u2605", 2], ["good", "Good", "\u2713", 5], ["inacc", "Inaccuracy", "?!", 10], ["mistake", "Mistake", "?", 20], ["blunder", "Blunder", "??", 101]];
 
+  const memo = { key: "", out: [], prev: null };
   async function analyse(onProgress) {
     const game = window.ECGAME.board(), Chess = game.constructor, hist = game.history({ verbose: true });
-    const c = new Chess(hist.length ? hist[0].before : game.fen()), out = [];
-    let prev = root(c);
-    for (let i = 0; i < hist.length; i++) {
+    const key = (hist[0]?.before || "") + hist.map(h => h.san).join(" ");
+    if (!memo.key || !key.startsWith(memo.key)) { memo.key = ""; memo.out = []; memo.prev = null; }
+    const c = new Chess(hist.length ? hist[0].before : game.fen()), out = memo.out.slice();
+    for (let i = 0; i < out.length; i++) c.move(hist[i].san);
+    let prev = memo.prev || root(c), lastYield = performance.now();
+    for (let i = out.length; i < hist.length; i++) {
       const mv = hist[i], before = prev;
       c.move(mv.san);
       prev = root(c);
       const after = -prev.cp, wb = win(before.cp), wa = win(after), drop = Math.max(0, wb - wa);
       const acc = Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * drop) - 3.1669));
-      const cls = mv.san === before.best ? CLS[0] : CLS.find(k => drop <= k[3]);
+      let cls = mv.san === before.best ? CLS[0] : CLS.find(k => drop <= k[3]); if (i < 10 && cls[0] === "inacc") cls = CLS[1]; // opening moves: don't nitpick book-style choices
       out.push({ ply: i, san: mv.san, color: mv.color, acc, cls: cls[0], label: cls[1], icon: cls[2], best: before.best, drop });
-      onProgress((i + 1) / hist.length);
-      await new Promise(r => setTimeout(r, 0));
+      if (performance.now() - lastYield > 40) { onProgress((i + 1) / hist.length); await new Promise(r => setTimeout(r, 0)); lastYield = performance.now(); }
     }
+    memo.key = key; memo.out = out.slice(); memo.prev = prev;
     return out;
   }
 
