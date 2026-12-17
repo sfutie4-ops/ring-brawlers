@@ -81,6 +81,24 @@ vec4 w=(texture2D(tOv,q+uOx*vec2(3.0,3.0))+texture2D(tOv,q+uOx*vec2(-3.0,3.0))+t
 vec3 rgb=o.rgb*o.a*1.35+w.rgb*w.a*0.6;gl_FragColor=vec4(rgb,o.a*0.3);
 #include <colorspace_fragment>
 }`;
+  const SCORCH_V = `varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+  const SCORCH_F = `uniform float uTime;uniform float uBirth;uniform float uSeed;uniform float uHeat;uniform float uBoost;varying vec2 vUv;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.0,a=0.5;for(int i=0;i<5;i++){v+=a*n(p);p*=2.03;a*=0.5;}return v;}
+void main(){vec2 p=vUv*2.0-1.0;float r=length(p);vec2 sp=p*3.0+uSeed*17.0;float q=fbm(sp);
+float shape=1.0-smoothstep(0.2,0.8,r+(q-0.5)*0.5);
+float ang=atan(p.y,p.x);float rad=abs(sin(ang*4.0+uSeed*23.0+fbm(p*2.5+uSeed)*4.0));
+float crack=smoothstep(0.06,0.0,rad)*smoothstep(1.0,0.15,r);
+float ridge=1.0-abs(fbm(p*5.0+uSeed*9.0)*2.0-1.0);crack=max(crack,smoothstep(0.86,0.97,ridge)*smoothstep(0.85,0.1,r));
+float age=uTime-uBirth;float heat=exp(-age*0.55)*uHeat;float smolder=(0.12+0.1*sin(uTime*2.7+uSeed*40.0+q*12.0))*exp(-age*0.04)*uHeat;
+float a=shape*(0.88+0.12*q);a=max(a,crack*0.95);if(a<0.01)discard;
+vec3 col=vec3(0.035,0.025,0.022)*(0.6+0.8*fbm(sp*2.0));
+float g=clamp((crack*1.2+(1.0-smoothstep(0.0,0.45,r))*0.7*q)*(heat+smolder),0.0,1.0);
+vec3 hot=mix(vec3(1.0,0.22,0.02),vec3(1.0,0.82,0.38),clamp(heat*1.2,0.0,1.0));
+col=mix(col,hot*1.8*uBoost,g);gl_FragColor=vec4(col*a,a);
+#include <colorspace_fragment>
+}`;
   const QV = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}`;
   const BRIGHT_F = `uniform sampler2D tMap;uniform sampler2D tOv;uniform float uOv;uniform vec2 uTx;uniform float uThr;varying vec2 vUv;
 void main(){vec4 c=(texture2D(tMap,vUv+uTx*vec2(-.5,-.5))+texture2D(tMap,vUv+uTx*vec2(.5,-.5))+texture2D(tMap,vUv+uTx*vec2(-.5,.5))+texture2D(tMap,vUv+uTx*vec2(.5,.5)))*0.25;
@@ -151,7 +169,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     }
     sys.d0 = -1; sys.dn = 0;
   }
-  const alive = () => ok && (now < ADD.until || now < SMK.until);
+  const alive = () => ok && (now < ADD.until || now < SMK.until || rubble.length > 0);
 
   /* ---------- effect library ---------- */
   function sparks(x, y, z, n, cols, speed, life, opt = {}) {
@@ -206,6 +224,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     glow(x, 0.3, z, c1, 0.2, 0.6, 0.4, 0.35);
     shockAt(x, z, 1);
     splash(x, z, c1, qty(28));
+    scorch(x, z, rnd(1.5, 1.95)); debris(x, z, coarse ? 10 : 18);
     cute(x, 0.4, z, qty(18));
     sparks(x, 0.3, z, qty(46), [c1, c2, 0xffffff, v[1]], 3.4, 0.9, { up: 0.05, size: 0.085, str: 0.5 });
     sparks(x, 0.25, z, qty(22), [c2, 0xffe6a8], 1.4, 1.6, { up: 0.4, size: 0.055, grav: 1.2, drag: 1 });
@@ -244,6 +263,53 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       emit(ADD, { x: -9, y, z, vx: rnd(1.8, 3.2), vy: rnd(-0.05, 0.1), vz: rnd(-0.2, 0.2), life: rnd(4, 6), c: C(Math.random() < 0.6 ? 0xffb37a : 0xff7a3a), a: 0.18, s0: rnd(0.14, 0.24), s1: 0.08, k: 4 });
       if (Math.random() < 0.6) emit(SMK, { x: rnd(-8, -3), y: rnd(0.2, 2.5), z: rnd(-6, 6), vx: rnd(0.8, 1.6), vy: rnd(-0.1, 0.1), life: rnd(4, 7), c: C(0x2a2024), a: 0.5, s0: 0.03, s1: 0.025, k: 2, spin: rnd(-3, 3) });
     }
+  }
+  const decals = [], rubble = [];
+  let rubMesh = null, rubMat4, rubQ, rubV, rubS;
+  function scorch(x, z, size, heat = 1) {
+    const m = new T.Mesh(new T.PlaneGeometry(1, 1), new T.ShaderMaterial({ uniforms: { uTime, uBoost, uBirth: { value: now }, uSeed: { value: Math.random() }, uHeat: { value: heat } },
+      vertexShader: SCORCH_V, fragmentShader: SCORCH_F, transparent: true, depthWrite: false, premultipliedAlpha: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }));
+    m.rotation.x = -Math.PI / 2; m.rotation.z = Math.random() * 6.28; m.position.set(x, 0.004, z); m.scale.set(size, size, 1); m.renderOrder = 4;
+    m.userData.ply = st.ply || 0; A.board.add(m); decals.push(m);
+    while (decals.length > 28) { const o = decals.shift(); A.board.remove(o); o.geometry.dispose(); o.material.dispose(); }
+  }
+  function clearDamage(ply = -1) {
+    for (let i = decals.length - 1; i >= 0; i--) if (ply < 0 || decals[i].userData.ply > ply) { const o = decals[i]; A.board.remove(o); o.geometry.dispose(); o.material.dispose(); decals.splice(i, 1); }
+    if (ply < 0) rubble.length = 0;
+  }
+  function debris(x, z, n, power = 1) { // chunks of board that fly, tumble, bounce and can fall off the floating board
+    if (!rubMesh) {
+      rubMesh = new T.InstancedMesh(new T.Box(1, 1, 1), new T.Std({ color: 0x2b1d18, roughness: 0.92, metalness: 0.05, emissive: 0x3a0c02 }), 90);
+      rubMesh.count = 0; rubMesh.frustumCulled = false; rubMesh.castShadow = rubMesh.receiveShadow = true; A.board.add(rubMesh);
+      rubMat4 = new T.Mat4(); rubQ = new T.Quat(); rubV = new T.Vector3(); rubS = new T.Vector3();
+    }
+    for (let i = 0; i < n; i++) {
+      const th = Math.random() * 6.2832, sp = rnd(0.8, 2.6) * power, s = rnd(0.03, 0.085);
+      rubble.push({ p: new T.Vector3(x + Math.cos(th) * 0.15, 0.1, z + Math.sin(th) * 0.15), v: new T.Vector3(Math.cos(th) * sp, rnd(2, 4.5) * power, Math.sin(th) * sp),
+        q: new T.Quat().setFromAxisAngle(new T.Vector3(Math.random(), Math.random(), Math.random()).normalize(), Math.random() * 6), w: new T.Vector3(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)), s, t: 0, rest: 0 });
+    }
+    while (rubble.length > 90) rubble.shift();
+  }
+  const dq = () => rubQ;
+  function physics(dt) {
+    if (!rubMesh || !rubble.length) { if (rubMesh) rubMesh.count = 0; return false; }
+    let moving = false, k = 0;
+    for (let i = rubble.length - 1; i >= 0; i--) {
+      const r = rubble[i]; r.t += dt;
+      const on = Math.abs(r.p.x) < 4.24 && Math.abs(r.p.z) < 4.24, floor = on ? r.s / 2 : -50;
+      if (r.rest < 1) {
+        r.v.y -= 14 * dt; r.p.addScaledVector(r.v, dt);
+        const wl = r.w.length(); if (wl > 0.01) { rubV.copy(r.w).multiplyScalar(1 / wl); dq().setFromAxisAngle(rubV, wl * dt); r.q.premultiply(rubQ); }
+        if (r.p.y < floor) { r.p.y = floor; r.v.y *= -0.32; r.v.x *= 0.62; r.v.z *= 0.62; r.w.multiplyScalar(0.55); if (Math.abs(r.v.y) < 0.35 && r.v.lengthSq() < 0.05) { r.rest = 1; r.v.set(0, 0, 0); } }
+        moving = true;
+      }
+      const fade = r.t > 9 ? Math.max(0, 1 - (r.t - 9) / 1.5) : 1;
+      if (fade <= 0 || r.p.y < -8) { rubble.splice(i, 1); continue; }
+      rubS.setScalar(r.s * fade); rubMat4.compose(r.p, r.q, rubS); rubMesh.setMatrixAt(k++, rubMat4);
+    }
+    rubMesh.count = k; rubMesh.instanceMatrix.needsUpdate = true;
+    rubMesh.material.emissiveIntensity = Math.max(0, 1 - (rubble[0]?.t || 9) / 3);
+    return moving || k > 0;
   }
   // signature 3D attack effect per piece type
   function signature(type, from, to) {
@@ -510,6 +576,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       const mv = camera(dt);
       const s1 = fadeRune(sel, st.sel, dt), s2 = fadeRune(chk, st.check, dt);
       if (fl.t < 1) { fl.t = Math.min(1, fl.t + dt / fl.dur); fl.light.intensity = fl.peak * (1 - fl.t) ** 2; needs = true; } else fl.light.intensity = 0;
+      if (physics(dt)) { needs = true; A.renderer.shadowMap.needsUpdate = true; }
       if (sh.t < 0.6) { sh.t += dt; needs = true; }
       if (shakeAmt > 0) { shakeAmt = Math.max(0, shakeAmt - dt * 1.7); needs = true; }
       rim.material.uniforms.uI.value = 0.66 + 0.12 * Math.sin(now * 1.3);
@@ -616,7 +683,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (x >= 1 && !f.landed) {
         f.landed = true;
         if (capture && !f.boom) { f.boom = true; captureBurst(cap || dest, type, foe?.userData?.t); signature(type, f.start || p, cap || dest); }
-        else { land(dest, type, "rqk".includes(type)); if ("rqk".includes(type)) { shockAt(dest.x, dest.z, 0.5); splash(dest.x, dest.z, (PAL[type] || PAL.p)[0], qty(12)); } }
+        else { land(dest, type, "rqk".includes(type)); if ("rqk".includes(type)) { shockAt(dest.x, dest.z, 0.5); splash(dest.x, dest.z, (PAL[type] || PAL.p)[0], qty(12)); scorch(dest.x, dest.z, rnd(0.55, 0.75), 0.5); debris(dest.x, dest.z, 5, 0.6); } }
         flt.vx += (Math.random() - 0.5) * 0.7; flt.vz += (Math.random() - 0.5) * 0.7;
       }
       wake();
@@ -625,6 +692,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (flipped && window.ECGAME && ECGAME.kt.mode() !== "online") window.ECFX.setFlip(false);
       if (!ok) return;
       st.sel = selSq || null;
+      const ply = chess.history().length; if (ply === 0 && (decals.length || rubble.length)) clearDamage(); else if (ply < (st.ply || 0)) clearDamage(ply); st.ply = ply;
       let k = null;
       if (chess.inCheck()) for (const row of chess.board()) for (const c of row) if (c && c.type === "k" && c.color === chess.turn()) k = c.square;
       st.check = k;
@@ -672,7 +740,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
         const dt = sec / n; now += dt; uTime.value = now; busyNow = A.busy();
         ambient(dt); idle(dt); camera(dt); fadeRune(sel, st.sel, dt); fadeRune(chk, st.check, dt);
         if (fl.t < 1) { fl.t = Math.min(1, fl.t + dt / fl.dur); fl.light.intensity = fl.peak * (1 - fl.t) ** 2; } else fl.light.intensity = 0;
-        shakeAmt = Math.max(0, shakeAmt - dt * 1.7); flush(ADD); flush(SMK);
+        shakeAmt = Math.max(0, shakeAmt - dt * 1.7); if (sh.t < 0.6) sh.t += dt; physics(dt); flush(ADD); flush(SMK);
       }
       A.renderer.shadowMap.needsUpdate = true; draw();
     },
