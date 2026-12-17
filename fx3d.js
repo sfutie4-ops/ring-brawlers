@@ -72,20 +72,28 @@ float a=(ring+ring2+ticks*0.75+arcs+core)*uA*(0.82+0.18*sin(uTime*4.2));a*=1.0-s
 if(a<0.003)discard;gl_FragColor=vec4(uCol*a*uBoost,a);
 #include <colorspace_fragment>
 }`;
+  const OV_F = `uniform sampler2D tOv;uniform vec2 uOx;varying vec2 vUv;
+void main(){vec2 q=vUv;vec4 o=(texture2D(tOv,q)*2.0+texture2D(tOv,q+vec2(uOx.x,0.0))+texture2D(tOv,q-vec2(uOx.x,0.0))+texture2D(tOv,q+vec2(0.0,uOx.y))+texture2D(tOv,q-vec2(0.0,uOx.y)))/6.0;
+vec4 w=(texture2D(tOv,q+uOx*vec2(3.0,3.0))+texture2D(tOv,q+uOx*vec2(-3.0,3.0))+texture2D(tOv,q+uOx*vec2(3.0,-3.0))+texture2D(tOv,q+uOx*vec2(-3.0,-3.0)))*0.25;
+vec3 rgb=o.rgb*o.a*1.35+w.rgb*w.a*0.6;gl_FragColor=vec4(rgb,o.a*0.3);
+#include <colorspace_fragment>
+}`;
   const QV = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}`;
-  const BRIGHT_F = `uniform sampler2D tMap;uniform vec2 uTx;uniform float uThr;varying vec2 vUv;
+  const BRIGHT_F = `uniform sampler2D tMap;uniform sampler2D tOv;uniform float uOv;uniform vec2 uTx;uniform float uThr;varying vec2 vUv;
 void main(){vec4 c=(texture2D(tMap,vUv+uTx*vec2(-.5,-.5))+texture2D(tMap,vUv+uTx*vec2(.5,-.5))+texture2D(tMap,vUv+uTx*vec2(-.5,.5))+texture2D(tMap,vUv+uTx*vec2(.5,.5)))*0.25;
-float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c.rgb*smoothstep(uThr,uThr+0.6,l),1.0);}`;
+float l=max(c.r,max(c.g,c.b));vec4 o=texture2D(tOv,vUv);gl_FragColor=vec4(c.rgb*smoothstep(uThr,uThr+0.6,l)+o.rgb*o.a*uOv*1.3,1.0);}`;
   const DOWN_F = `uniform sampler2D tMap;uniform vec2 uTx;varying vec2 vUv;
 void main(){vec3 c=texture2D(tMap,vUv).rgb*4.0+texture2D(tMap,vUv+uTx*vec2(-1,-1)).rgb+texture2D(tMap,vUv+uTx*vec2(1,-1)).rgb+texture2D(tMap,vUv+uTx*vec2(-1,1)).rgb+texture2D(tMap,vUv+uTx*vec2(1,1)).rgb;
 gl_FragColor=vec4(c/8.0,1.0);}`;
   const UP_F = `uniform sampler2D tMap;uniform sampler2D tBase;uniform vec2 uTx;varying vec2 vUv;
 void main(){vec3 c=texture2D(tMap,vUv+uTx*vec2(-1,0)).rgb+texture2D(tMap,vUv+uTx*vec2(1,0)).rgb+texture2D(tMap,vUv+uTx*vec2(0,-1)).rgb+texture2D(tMap,vUv+uTx*vec2(0,1)).rgb;
 gl_FragColor=vec4(c*0.25+texture2D(tBase,vUv).rgb,1.0);}`;
-  const COMP_F = `uniform sampler2D tScene;uniform sampler2D tBloom;uniform float uStr;uniform vec4 uSh;uniform float uAsp;varying vec2 vUv;
+  const COMP_F = `uniform sampler2D tScene;uniform sampler2D tBloom;uniform sampler2D tOv;uniform float uOv;uniform vec2 uOx;uniform float uStr;uniform vec4 uSh;uniform float uAsp;varying vec2 vUv;
 void main(){vec2 uv=vUv;vec2 d=(uv-uSh.xy)*vec2(uAsp,1.0);float r=length(d);float w=uSh.z;float band=exp(-pow((r-w)*14.0,2.0))*uSh.w;vec2 off=normalize(d+1e-5)*band*0.03/vec2(uAsp,1.0);
 vec4 s=texture2D(tScene,uv-off);s.r=texture2D(tScene,uv-off*1.8).r;s.b=texture2D(tScene,uv-off*0.4).b;vec3 b=texture2D(tBloom,uv-off).rgb*uStr+vec3(1.0,0.75,0.5)*band*0.25;
-gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
+vec4 o=vec4(0.0);if(uOv>0.0){vec2 q=uv-off;o=(texture2D(tOv,q)*2.0+texture2D(tOv,q+vec2(uOx.x,0.0))+texture2D(tOv,q-vec2(uOx.x,0.0))+texture2D(tOv,q+vec2(0.0,uOx.y))+texture2D(tOv,q-vec2(0.0,uOx.y)))/6.0;}
+vec3 rgb=s.rgb*(1.0-o.a*0.3*uOv)+o.rgb*o.a*1.35*uOv+b;
+gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
 #include <colorspace_fragment>
 }`;
 
@@ -421,14 +429,15 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     B = Object.assign(B || {}, { w, h, scene, d, u, all: [scene, ...d, ...u] });
     return B;
   }
-  let quad, qScene, qCam, M = {}, dbs;
+  let quad, qScene, qCam, M = {}, dbs, ovTex = null;
   function setupPost() {
     dbs = new T.Vector2(); qScene = new T.Scene(); qCam = new T.OrthoCam(-1, 1, 1, -1, 0, 1);
     const mat = (f, u) => new T.ShaderMaterial({ uniforms: u, vertexShader: QV, fragmentShader: f, depthTest: false, depthWrite: false, blending: 0 });
-    M.bright = mat(BRIGHT_F, { tMap: { value: null }, uTx: { value: new T.Vector2() }, uThr: { value: 1 } });
+    M.bright = mat(BRIGHT_F, { tOv: { value: null }, uOv: { value: 0 }, tMap: { value: null }, uTx: { value: new T.Vector2() }, uThr: { value: 1 } });
     M.down = mat(DOWN_F, { tMap: { value: null }, uTx: { value: new T.Vector2() } });
     M.up = mat(UP_F, { tMap: { value: null }, tBase: { value: null }, uTx: { value: new T.Vector2() } });
-    M.comp = mat(COMP_F, { tScene: { value: null }, tBloom: { value: null }, uStr: { value: 0.5 }, uSh: { value: { x: 0.5, y: 0.5, z: 0, w: 0 } }, uAsp: { value: 1 } });
+    M.comp = mat(COMP_F, { tOv: { value: null }, uOv: { value: 0 }, uOx: { value: new T.Vector2() }, tScene: { value: null }, tBloom: { value: null }, uStr: { value: 0.5 }, uSh: { value: { x: 0.5, y: 0.5, z: 0, w: 0 } }, uAsp: { value: 1 } });
+    M.ov = new T.ShaderMaterial({ uniforms: { tOv: { value: null }, uOx: { value: new T.Vector2() } }, vertexShader: QV, fragmentShader: OV_F, depthTest: false, depthWrite: false, transparent: true, blending: 1, premultipliedAlpha: true });
     quad = new T.Mesh(new T.PlaneGeometry(2, 2), M.bright); quad.frustumCulled = false; qScene.add(quad);
   }
   function pass(m, target) { quad.material = m; A.renderer.setRenderTarget(target); raw(qScene, qCam); }
@@ -440,8 +449,16 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       ox = s * (Math.sin(now * 61) + Math.sin(now * 37) * 0.5); oy = s * (Math.cos(now * 53) + Math.sin(now * 29) * 0.5);
       Cm.position.x += ox; Cm.position.y += oy; Cm.updateMatrixWorld();
     }
+    const ov = A.overlay, ovOn = !!(ov && ov._on);
+    if (ovOn) {
+      if (!ovTex || ovTex.image !== ov || ovTex._w !== ov.width || ovTex._h !== ov.height) { ovTex?.dispose(); ovTex = new T.CanvasTexture(ov); ovTex.colorSpace = "srgb"; ovTex.generateMipmaps = false; ovTex.minFilter = 1006; ovTex._w = ov.width; ovTex._h = ov.height; }
+      ovTex.needsUpdate = true;
+    }
+    const tox = 1.6 / Math.max(1, ov?.width || 1), toy = 1.6 / Math.max(1, ov?.height || 1);
     if (bloomOn()) {
       const b = targets();
+      M.bright.uniforms.uOv.value = M.comp.uniforms.uOv.value = ovOn ? 1 : 0;
+      M.bright.uniforms.tOv.value = M.comp.uniforms.tOv.value = ovOn ? ovTex : null; M.comp.uniforms.uOx.value.set(tox, toy);
       R.setRenderTarget(b.scene); R.render(A.scene, Cm);
       M.bright.uniforms.tMap.value = b.scene.texture; M.bright.uniforms.uTx.value.set(1 / b.w, 1 / b.h); pass(M.bright, b.d[0]);
       for (let i = 1; i < 3; i++) { M.down.uniforms.tMap.value = b.d[i - 1].texture; M.down.uniforms.uTx.value.set(1 / b.d[i - 1].width, 1 / b.d[i - 1].height); pass(M.down, b.d[i]); }
@@ -449,7 +466,10 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       M.up.uniforms.tMap.value = b.u[1].texture; M.up.uniforms.tBase.value = b.d[0].texture; M.up.uniforms.uTx.value.set(1 / b.u[1].width, 1 / b.u[1].height); pass(M.up, b.u[0]);
       M.comp.uniforms.uAsp.value = b.w / b.h; Object.assign(M.comp.uniforms.uSh.value, { x: sh.x, y: sh.y, z: sh.t * 0.9, w: sh.t < 0.6 ? sh.s * (1 - sh.t / 0.6) : 0 });
       M.comp.uniforms.tScene.value = b.scene.texture; M.comp.uniforms.tBloom.value = b.u[0].texture; pass(M.comp, null);
-    } else { R.setRenderTarget(null); R.render(A.scene, Cm); }
+    } else {
+      R.setRenderTarget(null); R.render(A.scene, Cm);
+      if (ovOn) { M.ov.uniforms.tOv.value = ovTex; M.ov.uniforms.uOx.value.set(tox, toy); const ac = R.autoClear; R.autoClear = false; pass(M.ov, null); R.autoClear = ac; }
+    }
     if (ox || oy) { Cm.position.x -= ox; Cm.position.y -= oy; Cm.updateMatrixWorld(); }
   }
 
