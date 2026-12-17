@@ -157,3 +157,9 @@ header nav button{min-width:44px;min-height:44px}
 @media(max-aspect-ratio:6/5){footer button{height:clamp(42px,5.6dvh,50px)!important;font-size:13px!important}}
 .opt b{font-size:16px}.opt{min-height:56px}
 .chip{height:44px;font-size:14px}
+#announcer{position:fixed;left:50%;top:30%;z-index:7;transform:translate(-50%,-50%) scale(.4);opacity:0;pointer-events:none;font:900 clamp(30px,8vw,64px)/1 Georgia,serif;letter-spacing:3px;color:#fff6df;text-shadow:0 0 12px var(--c),0 0 30px var(--c),0 4px 0 #3a120a;white-space:nowrap}
+#announcer.big{font-size:clamp(40px,12vw,96px)}
+#announcer.show{animation:annIn 1.3s cubic-bezier(.2,1.6,.4,1) forwards}
+#announcer.big.show{animation-duration:2.2s}
+@keyframes annIn{0%{opacity:0;transform:translate(-50%,-50%) scale(.4) rotate(-6deg)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.15) rotate(2deg)}25%{transform:translate(-50%,-50%) scale(1)}80%{opacity:1;transform:translate(-50%,-50%) scale(1.04)}100%{opacity:0;transform:translate(-50%,-58%) scale(1.1)}}
+.film #announcer{top:22%}

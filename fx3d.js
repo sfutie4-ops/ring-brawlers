@@ -99,6 +99,20 @@ vec3 hot=mix(vec3(1.0,0.22,0.02),vec3(1.0,0.82,0.38),clamp(heat*1.2,0.0,1.0));
 col=mix(col,hot*1.8*uBoost,g);gl_FragColor=vec4(col*a,a);
 #include <colorspace_fragment>
 }`;
+  const LAVA_V = `varying vec2 vP;void main(){vec4 w=modelMatrix*vec4(position,1.0);vP=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}`;
+  const LAVA_F = `uniform float uTime;uniform float uBoost;varying vec2 vP;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float v=0.0,a=0.5;for(int i=0;i<OCT;i++){v+=a*n(p);p=p*2.07+vec2(1.7,9.2);a*=0.5;}return v;}
+void main(){float d=length(vP);vec2 p=vP*0.32;float t=uTime*0.06;
+vec2 w=vec2(fbm(p+vec2(t,-t*0.7)),fbm(p+vec2(-t*0.8,t)+4.1));float f=fbm(p*1.6+w*2.2+t);
+float pool=1.0-smoothstep(0.24,0.3,f);float crack=1.0-smoothstep(0.0,0.03,abs(f-0.46+0.04*sin(uTime*0.7+d)));float pulse=0.75+0.25*sin(uTime*1.3+f*9.0);
+vec3 hot=mix(vec3(1.0,0.18,0.02),vec3(1.0,0.6,0.15),smoothstep(0.1,0.3,f))*pulse*(0.55+0.35*uBoost);
+vec3 col=vec3(0.05,0.016,0.012)*(0.5+1.2*fbm(p*5.0));col=mix(col,hot,pool)+hot*crack*0.8;
+col+=vec3(1.0,0.3,0.05)*exp(-max(d-5.0,0.0)*0.6)*0.12;
+float a=(1.0-smoothstep(7.0,17.0,d))*0.8;if(a<0.01)discard;gl_FragColor=vec4(col*a,a);
+#include <colorspace_fragment>
+}`;
   const QV = `varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.0,1.0);}`;
   const BRIGHT_F = `uniform sampler2D tMap;uniform sampler2D tOv;uniform float uOv;uniform vec2 uTx;uniform float uThr;varying vec2 vUv;
 void main(){vec4 c=(texture2D(tMap,vUv+uTx*vec2(-.5,-.5))+texture2D(tMap,vUv+uTx*vec2(.5,-.5))+texture2D(tMap,vUv+uTx*vec2(-.5,.5))+texture2D(tMap,vUv+uTx*vec2(.5,.5)))*0.25;
@@ -150,7 +164,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     sys.head = (i + 1) % sys.max;
     if (sys.d0 < 0) sys.d0 = i;
     sys.dn++;
-    a.aP[o] = p.x; a.aP[o + 1] = p.y + (A.board.position.y - (A.board.userData.fy || 0)); a.aP[o + 2] = p.z; a.aP[o + 3] = now + d;
+    a.aP[o] = p.x; a.aP[o + 1] = p.y + (p.world ? 0 : A.board.position.y - (A.board.userData.fy || 0)); a.aP[o + 2] = p.z; a.aP[o + 3] = now + d;
     a.aV[o] = p.vx || 0; a.aV[o + 1] = p.vy || 0; a.aV[o + 2] = p.vz || 0; a.aV[o + 3] = p.life;
     a.aC[o] = c.r; a.aC[o + 1] = c.g; a.aC[o + 2] = c.b; a.aC[o + 3] = p.a ?? 1;
     a.aS[o] = p.s0; a.aS[o + 1] = p.s1 ?? p.s0; a.aS[o + 2] = p.drag || 0; a.aS[o + 3] = p.grav || 0;
@@ -277,18 +291,18 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     for (let i = decals.length - 1; i >= 0; i--) if (ply < 0 || decals[i].userData.ply > ply) { const o = decals[i]; A.board.remove(o); o.geometry.dispose(); o.material.dispose(); decals.splice(i, 1); }
     if (ply < 0) rubble.length = 0;
   }
-  function debris(x, z, n, power = 1) { // chunks of board that fly, tumble, bounce and can fall off the floating board
+  function debris(x, z, n, power = 1, cols = [0x2b1d18, 0x3a2620, 0x1e1512], size = [0.03, 0.085]) { // chunks of board that fly, tumble, bounce and can fall off the floating board
     if (!rubMesh) {
-      rubMesh = new T.InstancedMesh(new T.Box(1, 1, 1), new T.Std({ color: 0x2b1d18, roughness: 0.92, metalness: 0.05, emissive: 0x3a0c02 }), 90);
+      rubMesh = new T.InstancedMesh(new T.Box(1, 1, 1), new T.Std({ color: 0xffffff, roughness: 0.55, metalness: 0.1, emissive: 0x3a0c02 }), 140);
       rubMesh.count = 0; rubMesh.frustumCulled = false; rubMesh.castShadow = rubMesh.receiveShadow = true; A.board.add(rubMesh);
       rubMat4 = new T.Mat4(); rubQ = new T.Quat(); rubV = new T.Vector3(); rubS = new T.Vector3();
     }
     for (let i = 0; i < n; i++) {
-      const th = Math.random() * 6.2832, sp = rnd(0.8, 2.6) * power, s = rnd(0.03, 0.085);
+      const th = Math.random() * 6.2832, sp = rnd(0.8, 2.6) * power, s = rnd(size[0], size[1]);
       rubble.push({ p: new T.Vector3(x + Math.cos(th) * 0.15, 0.1, z + Math.sin(th) * 0.15), v: new T.Vector3(Math.cos(th) * sp, rnd(2, 4.5) * power, Math.sin(th) * sp),
-        q: new T.Quat().setFromAxisAngle(new T.Vector3(Math.random(), Math.random(), Math.random()).normalize(), Math.random() * 6), w: new T.Vector3(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)), s, t: 0, rest: 0 });
+        q: new T.Quat().setFromAxisAngle(new T.Vector3(Math.random(), Math.random(), Math.random()).normalize(), Math.random() * 6), w: new T.Vector3(rnd(-12, 12), rnd(-12, 12), rnd(-12, 12)), s, t: 0, rest: 0, col: C(cols[i % cols.length]), sq: rnd(0.5, 1.6) });
     }
-    while (rubble.length > 90) rubble.shift();
+    while (rubble.length > 140) rubble.shift();
   }
   const dq = () => rubQ;
   function physics(dt) {
@@ -305,12 +319,35 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       }
       const fade = r.t > 9 ? Math.max(0, 1 - (r.t - 9) / 1.5) : 1;
       if (fade <= 0 || r.p.y < -8) { rubble.splice(i, 1); continue; }
-      rubS.setScalar(r.s * fade); rubMat4.compose(r.p, r.q, rubS); rubMesh.setMatrixAt(k++, rubMat4);
+      rubS.set(r.s * fade, r.s * fade * r.sq, r.s * fade * (2.1 - r.sq) * 0.7); rubMat4.compose(r.p, r.q, rubS); rubMesh.setColorAt(k, r.col); rubMesh.setMatrixAt(k++, rubMat4);
     }
-    rubMesh.count = k; rubMesh.instanceMatrix.needsUpdate = true;
+    rubMesh.count = k; rubMesh.instanceMatrix.needsUpdate = true; if (rubMesh.instanceColor) rubMesh.instanceColor.needsUpdate = true;
     rubMesh.material.emissiveIntensity = Math.max(0, 1 - (rubble[0]?.t || 9) / 3);
     return moving || k > 0;
   }
+  const SHARD = { w: [0xf4ead6, 0xe9d3a8, 0xfff7e8], b: [0x1d161c, 0x2c2230, 0x7a5a2a] };
+  function shatter(pos, color) { // captured piece breaks into tumbling shards that bounce and roll
+    const cols = SHARD[color] || SHARD.w;
+    debris(pos.x, pos.z, coarse ? 12 : 22, 0.9, cols, [0.045, 0.12]);
+    for (let i = 0; i < qty(10); i++) emit(SMK, { x: pos.x + rnd(-0.15, 0.15), y: rnd(0.15, 0.6), z: pos.z + rnd(-0.15, 0.15), vx: rnd(-0.4, 0.4), vy: rnd(0.2, 0.6), vz: rnd(-0.4, 0.4), life: rnd(0.8, 1.4), c: C(color === "b" ? 0x3a2e3a : 0xd8cbb8), a: 0.45, s0: 0.1, s1: 0.45, drag: 2, k: 2 });
+  }
+  function bubbles(dt) { // lava bubbles bursting on the sea below
+    st.bubT = (st.bubT || 0) + dt * (coarse ? 1.2 : 2.5);
+    while (st.bubT > 1) { st.bubT--;
+      const th = Math.random() * 6.2832, r = rnd(5, 12), x = Math.cos(th) * r, z = Math.sin(th) * r, y = LAVA_Y + 0.05;
+      emit(ADD, { x, y, z, life: 0.5, c: C(0xffb347), a: 0.8, s0: 0.1, s1: 0.5, k: 0, world: true });
+      emit(ADD, { x, y, z, life: 0.7, c: C(0xff6a1a), s0: 0.1, s1: 0.9, k: 3, world: true });
+      for (let i = 0; i < 6; i++) { const a2 = Math.random() * 6.2832, sp = rnd(0.4, 1.2); emit(ADD, { x, y, z, vx: Math.cos(a2) * sp, vy: rnd(1.2, 2.6), vz: Math.sin(a2) * sp, life: 0.8, c: C(0xffa040), s0: 0.07, s1: 0.03, grav: 6, k: 1, str: 0.3, world: true }); }
+    }
+  }
+  let ann = null, annT = 0;
+  function announce(text, big, hex = "#ffd27a") {
+    if (!ann) { ann = document.createElement("div"); ann.id = "announcer"; document.body.append(ann); }
+    ann.textContent = text; ann.className = big ? "big" : ""; ann.style.setProperty("--c", hex);
+    void ann.offsetWidth; ann.classList.add("show"); clearTimeout(annT); annT = setTimeout(() => ann.classList.remove("show"), big ? 2200 : 1300);
+    try { const s = window.ECGAME?.sound; if (s) { s(523, 784, 0.25, 0.05); setTimeout(() => s(659, 988, 0.3, 0.05), 110); if (big) setTimeout(() => s(784, 1318, 0.5, 0.06), 230); } } catch {}
+  }
+  const LAVA_Y = -3.2;
   // signature 3D attack effect per piece type
   function signature(type, from, to) {
     const x = to.x, z = to.z, fx = from.x, fz = from.z, n = qty(1);
@@ -378,7 +415,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
   }
   function ambient(dt) {
     if (!P().living) return;
-    wind(dt);
+    wind(dt); bubbles(dt);
     st.emberT += dt * 30 * P().fx * (calm() ? 0.5 : 1);
     while (st.emberT > 1) {
       st.emberT--;
@@ -648,8 +685,10 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       ADD = system(coarse ? 1100 : 2600, 2); SMK = system(400, 1);
       rim = new T.Mesh(new T.PlaneGeometry(12.5, 12.5), new T.ShaderMaterial({ uniforms: { uTime, uBoost, uI: { value: 1 }, uCol: { value: C(0xff3d0c).clone() }, uHot: { value: C(0xffb347).clone() } },
         vertexShader: RIM_V, fragmentShader: RIM_F, transparent: true, depthWrite: false, blending: 2, premultipliedAlpha: true }));
-      rim.rotation.x = -Math.PI / 2; rim.position.y = -0.41; rim.renderOrder = 5; api.scene.add(rim);
+      rim.rotation.x = -Math.PI / 2; rim.position.y = -0.41; rim.visible = true; rim.renderOrder = 5; api.scene.add(rim);
       sel = rune(0xffc861); chk = rune(0xff2a1a);
+      const lavaMat = new T.ShaderMaterial({ uniforms: { uTime, uBoost }, vertexShader: LAVA_V, fragmentShader: LAVA_F, defines: { OCT: coarse ? 3 : 5 }, transparent: true, depthWrite: false, premultipliedAlpha: true });
+      const sea = new T.Mesh(new T.PlaneGeometry(64, 64), lavaMat); sea.rotation.x = -Math.PI / 2; sea.position.y = LAVA_Y; sea.renderOrder = 1; api.scene.add(sea);
       fl.light = new T.PointLight(0xffaa55, 0, 6, 2); api.scene.add(fl.light);
       if (!coarse) try { // reflections: an environment of lava glow below, eclipse corona above, cool fill on the side
         const es = new T.Scene(), basic = (c) => new T.Basic({ color: c, side: 2 });
@@ -679,10 +718,10 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (rt) { const bs = rt.userData.fx0 ??= { x: rt.scale.x, y: rt.scale.y }; const q = x > 0.82 ? Math.sin(Math.min(1, (x - 0.82) / 0.18) * Math.PI) : 0, st2 = x < 0.12 ? Math.sin(x / 0.12 * Math.PI) : 0;
         rt.scale.set(bs.x * (1 + 0.16 * q - 0.06 * st2), bs.y * (1 - 0.2 * q + 0.12 * st2), bs.x * (1 + 0.16 * q - 0.06 * st2)); }
       if (g.footfall && g.footfall !== f.foot) { f.foot = g.footfall; dust(p.x, p.z, qty(3), 0xc9a27c, 0.09, 0.35); }
-      if (capture && foe && !f.boom && (foe.breakup || !foe.visible || foe.scale.x < 0.55)) { f.boom = true; captureBurst(cap || dest, type, foe.userData?.t); signature(type, p, cap || dest); }
+      if (capture && foe && !f.boom && (foe.breakup || !foe.visible || foe.scale.x < 0.55)) { f.boom = true; captureBurst(cap || dest, type, foe.userData?.t); signature(type, p, cap || dest); shatter(cap || dest, foe.userData?.c); }
       if (x >= 1 && !f.landed) {
         f.landed = true;
-        if (capture && !f.boom) { f.boom = true; captureBurst(cap || dest, type, foe?.userData?.t); signature(type, f.start || p, cap || dest); }
+        if (capture && !f.boom) { f.boom = true; captureBurst(cap || dest, type, foe?.userData?.t); signature(type, f.start || p, cap || dest); shatter(cap || dest, foe?.userData?.c); }
         else { land(dest, type, "rqk".includes(type)); if ("rqk".includes(type)) { shockAt(dest.x, dest.z, 0.5); splash(dest.x, dest.z, (PAL[type] || PAL.p)[0], qty(12)); scorch(dest.x, dest.z, rnd(0.55, 0.75), 0.5); debris(dest.x, dest.z, 5, 0.6); } }
         flt.vx += (Math.random() - 0.5) * 0.7; flt.vz += (Math.random() - 0.5) * 0.7;
       }
@@ -692,6 +731,21 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (flipped && window.ECGAME && ECGAME.kt.mode() !== "online") window.ECFX.setFlip(false);
       if (!ok) return;
       st.sel = selSq || null;
+      const hv = chess.history({ verbose: true }), lastM = hv.at(-1);
+      if (hv.length !== st.annPly) {
+        if (hv.length > (st.annPly || 0) && lastM && !(window.ECGAME?.busy?.())) {
+          st.streak ||= { w: 0, b: 0 };
+          if (hv.length === 1) st.streak = { w: 0, b: 0 }, st.first = false;
+          const c = lastM.color, nm = c === "w" ? "White" : "Black";
+          if (lastM.captured) { st.streak[c]++; const k = st.streak[c];
+            if (chess.isCheckmate()) {} else if (!st.first) { st.first = true; announce("First blood!", false, "#ff7a5a"); }
+            else if (k === 2) announce("Double capture!", false, "#ffb347"); else if (k === 3) announce("Triple capture!", true, "#ff8a2a"); else if (k >= 4) announce("RAMPAGE!", true, "#ff3d1f");
+          } else st.streak[c] = 0;
+          if (chess.isCheckmate()) setTimeout(() => announce("CHECKMATE!", true, "#ffd27a"), 400);
+          else if (chess.inCheck()) announce("Check!", false, "#ff5a4a");
+        }
+        st.annPly = hv.length;
+      }
       const ply = chess.history().length; if (ply === 0 && (decals.length || rubble.length)) clearDamage(); else if (ply < (st.ply || 0)) clearDamage(ply); st.ply = ply;
       let k = null;
       if (chess.inCheck()) for (const row of chess.board()) for (const c of row) if (c && c.type === "k" && c.color === chess.turn()) k = c.square;
