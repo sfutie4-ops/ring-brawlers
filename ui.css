@@ -198,3 +198,12 @@ body.home #movestrip,body.film #movestrip,body[data-mode="solve"] #movestrip,bod
 .tile{height:auto;padding:10px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;font:600 11.5px system-ui;border-radius:16px;background:linear-gradient(160deg,#341d1ee8,#170d10f0);animation:rise .5s cubic-bezier(.2,.9,.3,1.1) both;animation-delay:calc(var(--i)*45ms)}
 .tile span{font-size:22px;color:#ffd794}
 .links{display:flex;justify-content:center;gap:6px}.links button{height:34px;background:none;border:0;color:#d9b48f;font-size:12.5px;text-decoration:underline;text-underline-offset:3px}
+/* fit every menu screen without scrolling */
+html,body{overscroll-behavior:none}
+#home:not([data-view="main"]) .brand,#home:not([data-view="main"]) .meCard{display:none}
+#home:not([data-view="main"]) .homeCard{max-height:96dvh}
+.pBody h3{margin:9px 2px 5px}.note{margin:5px 2px;font-size:12px}
+.levels{gap:5px}.opt{min-height:46px;padding:6px 12px}.wide{height:44px;margin-top:9px}
+.plist .pl:nth-child(n+4){display:none}
+.board li:nth-child(n+9){display:none}
+@media(max-aspect-ratio:6/5){#home:not([data-view="main"]) .homeCard{max-height:calc(100dvh - 16px)}}
