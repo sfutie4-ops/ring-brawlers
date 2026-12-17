@@ -252,6 +252,18 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
   }
   let lights = [], busyNow = false, idled = new Set();
   let firstKid = null;
+  const flt = { tx: 0, tz: 0, vx: 0, vz: 0, gx: 0, gz: 0 };
+  function floaty(dt) {
+    if (!A.floatObjs) A.floatObjs = [A.board, A.group, A.marks, rim, sel, chk];
+    const on = !calm();
+    // spring the tilt toward its goal, goal decays back to level
+    flt.gx *= Math.exp(-dt * 2.2); flt.gz *= Math.exp(-dt * 2.2);
+    flt.vx += ((flt.gx - flt.tx) * 40 - flt.vx * 7) * dt; flt.vz += ((flt.gz - flt.tz) * 40 - flt.vz * 7) * dt;
+    flt.tx += flt.vx * dt; flt.tz += flt.vz * dt;
+    const y = on ? 0.05 * Math.sin(now * 0.9) : 0, rx = on ? flt.tx + 0.006 * Math.sin(now * 0.7) : 0, rz = on ? flt.tz + 0.006 * Math.sin(now * 0.55 + 1) : 0;
+    for (const o of A.floatObjs) { o.position.y = (o.userData.fy ??= o.position.y) + y; o.rotation.x = (o.userData.frx ??= o.rotation.x) + rx; o.rotation.z = (o.userData.frz ??= o.rotation.z) + rz; }
+    return on;
+  }
   function idle(dt) {
     const map = A.pieces(), living = P().living && !calm();
     if (A.group.children[0] !== firstKid) { firstKid = A.group.children[0]; idled.clear(); }
@@ -389,7 +401,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     busyNow = A.busy();
     let needs = dirty || cbs.length > 0;
     if (ok) {
-      ambient(dt); idle(dt);
+      ambient(dt); idle(dt); floaty(dt);
       const mv = camera(dt);
       const s1 = fadeRune(sel, st.sel, dt), s2 = fadeRune(chk, st.check, dt);
       if (fl.t < 1) { fl.t = Math.min(1, fl.t + dt / fl.dur); fl.light.intensity = fl.peak * (1 - fl.t) ** 2; needs = true; } else fl.light.intensity = 0;
@@ -475,6 +487,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       const f = mv.__fx || (mv.__fx = { foot: 0, last: null, landed: false, boom: false });
       if (x < 0.02) { f.landed = false; f.boom = false; }
       const p = g.position;
+      if (!f.tilt) { f.tilt = true; const d = dest.clone().sub(g.position); const L = d.length() || 1; flt.gx = -d.z / L * 0.035; flt.gz = d.x / L * 0.035 * (flipped ? 1 : 1); }
       if (!f.last || f.last.distanceToSquared(p) > 0.004) { trail(p, type); (f.last ||= p.clone()).copy(p); }
       if (g.footfall && g.footfall !== f.foot) { f.foot = g.footfall; dust(p.x, p.z, qty(3), 0xc9a27c, 0.09, 0.35); }
       if (capture && foe && !f.boom && (foe.breakup || !foe.visible || foe.scale.x < 0.55)) { f.boom = true; captureBurst(cap || dest, type, foe.userData?.t); }
@@ -482,6 +495,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
         f.landed = true;
         if (capture && !f.boom) { f.boom = true; captureBurst(cap || dest, type, foe?.userData?.t); }
         else land(dest, type, "rqk".includes(type));
+        flt.vx += (Math.random() - 0.5) * 0.25; flt.vz += (Math.random() - 0.5) * 0.25;
       }
       wake();
     },

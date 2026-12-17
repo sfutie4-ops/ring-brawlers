@@ -131,3 +131,8 @@ body[data-mode="online"] #pause,body[data-mode="online"] #level{display:none}
 
 body.flipped #white{left:auto!important;right:2.6%!important}body.flipped #black{right:auto!important;left:2.6%!important}
 @media(max-aspect-ratio:6/5){body.flipped #white{right:3%!important}body.flipped #black{left:3%!important}}
+@media(max-aspect-ratio:6/5){
+body:not(.home) #black,body.flipped:not(.home) #white{top:calc(env(safe-area-inset-top) + 58px)!important;bottom:auto!important;left:auto!important;right:3%!important;width:46%}
+body.flipped:not(.home) #black{top:auto!important;bottom:15%!important;left:3%!important;right:auto!important}
+body:not(.flipped):not(.home) #white{left:3%!important;right:auto!important}
+body:not(.home) #call{top:calc(env(safe-area-inset-top) + 64px)!important;left:4%!important;transform:none!important;text-align:left;max-width:48%}}
