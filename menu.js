@@ -286,6 +286,16 @@
     refresh: () => cur && view(cur)
   };
 
+  /* ---------- move strip (like chess.com / lichess) ---------- */
+  const strip = document.createElement("div"); strip.id = "movestrip"; document.body.append(strip);
+  let lastKey = "";
+  setInterval(() => {
+    let h; try { h = G().board().history(); } catch { return; }
+    const key = h.join(" ");
+    if (key === lastKey) return; lastKey = key;
+    strip.innerHTML = h.map((m, i) => (i % 2 ? "" : `<span class="n">${i / 2 + 1}.</span>`) + `<span${i === h.length - 1 ? ' class="last"' : ""}>${esc(m)}</span>`).join("");
+    strip.scrollLeft = strip.scrollWidth;
+  }, 400);
   /* ---------- start ---------- */
   const room = new URLSearchParams(location.search).get("room");
   showHome(room ? "online" : null);
