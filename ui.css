@@ -238,3 +238,30 @@ html,body{overscroll-behavior:none}
 body.home #minichat,body.film #minichat,body[data-mode="solve"] #minichat,body[data-mode="rush"] #minichat{display:none}
 
 #minichat button{display:none}#minichat .msgs{cursor:pointer}
+/* cleaner game screen: only ☰ on top, one row of 4 actions */
+body:not(.home) header nav :is(#mode,#level,#view,#sound,#help){display:none!important}
+#taunt,#pause,#scores{display:none!important}
+body:is([data-mode="cpu"],[data-mode="local"]) #demo{display:none!important}
+body:is([data-mode="solve"],[data-mode="rush"]) #reviewBtn{display:none}
+footer{flex-direction:row!important;gap:6px!important;width:min(94%,520px)!important}
+footer section{display:contents!important}
+footer button{flex:1;height:46px!important;padding:0 6px!important;font-size:13px!important;border-radius:14px}
+#reviewBtn{background:linear-gradient(#ffe2a6,#d39656);color:#25130c;border-color:#ffe0a3}
+@media(max-aspect-ratio:6/5){#movestrip,#minichat{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 104px)!important}body:not(.flipped):not(.home) #white,body.flipped:not(.home) #black{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 56px)!important}}
+/* review */
+#review{position:fixed;inset:0;z-index:9;display:none;place-items:center;background:#07030599;backdrop-filter:blur(4px)}
+#review.on{display:grid}
+.rvCard{position:relative;width:min(400px,94vw);max-height:92dvh;overflow:auto;padding:16px;border-radius:22px;background:linear-gradient(160deg,#2c181bf5,#120a0df7);border:1px solid #d99c5e4d;color:#ffe9cc;animation:toastIn .35s cubic-bezier(.3,1.6,.5,1)}
+.rvCard h2{margin:0 0 10px;font:22px Georgia,serif;text-align:center}.rvCard h3{font:600 11px system-ui;letter-spacing:2px;text-transform:uppercase;color:#efbd79;margin:12px 0 6px}
+.rvClose{position:absolute;right:10px;top:10px;width:34px;height:34px;padding:0}
+.rvBar{height:8px;border-radius:5px;background:#2a1a17;overflow:hidden}.rvBar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffb347,#ffe2a6);transition:width .2s}
+.rvTop{display:flex;align-items:center;justify-content:space-around}
+.rvAcc{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:13px}
+.rvRing{width:78px;height:78px;border-radius:50%;display:grid;place-items:center;grid-auto-flow:column;background:radial-gradient(#1a0f12 58%,transparent 60%),conic-gradient(#7cf0b4 calc(var(--v)*1%),#3a2626 0)}
+.rvRing b{font:700 24px system-ui}.rvRing small{font-size:11px;align-self:center}
+.rvVs{font:600 10px system-ui;letter-spacing:2px;text-transform:uppercase;color:#cfae94}
+.rvTable{display:grid;gap:3px;margin-top:10px}
+.rvRow{display:grid;grid-template-columns:40px 1fr 40px;align-items:center;text-align:center;padding:4px 0;border-radius:9px;background:#160c0fb0}
+.rvRow b{font:700 16px system-ui}.rvRow span{font-size:13px}.rvRow i{font-style:normal;display:inline-block;min-width:26px;font-weight:800;margin-right:6px}
+.best i{color:#7cf0b4}.good i{color:#9fd8ff}.inacc i{color:#ffd36e}.mistake i{color:#ff9a4a}.blunder i{color:#ff5a4a}
+.rvList{display:grid;gap:4px}.rvMv{display:flex;gap:8px;align-items:center;font-size:13px;padding:6px 8px;border-radius:9px;background:#160c0fb0}.rvMv i{font-style:normal;font-weight:800;min-width:24px}
