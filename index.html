@@ -1,0 +1,98 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Eclipse Chess</title><meta name=description content="Living 3D chess with ranked online play, live chat and taunts."><meta name=theme-color content="#140e11"><link rel=icon href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#140e11 url(bg.png) center/cover;color:#ffedcd;font:14px system-ui;overflow:hidden;height:100dvh;user-select:none}
+body:before{content:"";position:absolute;inset:0;background:linear-gradient(#09070988,transparent 30%,#0d080a88 80%,#090608),radial-gradient(ellipse,#10050a22,#0b060875)}
+canvas{position:absolute;inset:0;touch-action:none}
+header,footer,.row,nav{display:flex;align-items:center;gap:9px}
+header,footer,aside,#call{position:absolute}
+header{left:3%;right:3%;top:3%;justify-content:space-between}
+h1{font:normal 26px Georgia;letter-spacing:5px;margin:0}small{display:block;font:600 10px system-ui;letter-spacing:3px;text-transform:uppercase;color:#e0ad76}
+.logo{width:47px;height:47px;display:grid;place-items:center;border:2px solid #ffcb87;box-shadow:0 0 18px #ff681f88,inset 0 0 11px #ff7622aa;border-radius:100%;background:#140c0c;font-size:31px;color:#ffd794}
+button,select{background:#180f11e8;border:1px solid #bc946255;color:#ffe1b6;border-radius:8px;padding:0 16px;height:43px;cursor:pointer;font:600 13px system-ui}
+button:hover,select:hover{border-color:#f6cd92;background:#392120}button:disabled{opacity:.42;cursor:default}nav button{font-size:19px;width:43px;padding:0}
+footer{bottom:3%;left:50%;transform:translateX(-50%);white-space:nowrap}
+.gold,.gold:hover{background:linear-gradient(#ffe0a3,#d39656);color:#25130c;box-shadow:0 3px 22px #ff801528}
+aside{top:48%;width:17%;pointer-events:none;text-align:center;text-shadow:0 2px 6px #000}
+#black{right:1%}#white{left:1%}
+.crest{font:54px Georgia;color:#ffdea5}#black .crest{color:#ff8068}
+.name{font:23px Georgia;margin:4px 0 10px}aside small{letter-spacing:2px;color:#b6a496}.active small{color:#ffdc8b}.active .crest{filter:drop-shadow(0 0 10px #fc9933)}
+.taken{font:19px Georgia;margin-top:8px}
+#call{top:4%;left:50%;transform:translateX(-50%);font:22px Georgia;text-align:center;pointer-events:none;text-shadow:0 2px 6px black;width:max-content}
+#call small{margin-top:5px;letter-spacing:1.5px}
+dialog{color:#ffe1bb;background:#1b1011;border:1px solid #ac784c;border-radius:15px;padding:25px;text-align:center;max-width:95%}dialog::backdrop{background:#070306bb}h2{font:26px Georgia;margin:0 0 20px}dialog button{margin:4px}
+.film header,.film aside,.film footer{display:none}.film #call{top:8%;font-size:30px}.film:after{content:"";position:absolute;inset:0;border-block:5vh solid black;pointer-events:none}
+#skip{display:none;position:absolute;bottom:9%;right:4%}.film #skip{display:block}
+@media(max-aspect-ratio: 6/5){
+aside{width:46%;top:auto;bottom:13%}#black{right:3%}#white{left:3%}.crest{font-size:28px}.name{font-size:17px;margin:0 0 3px}.taken{font-size:14px;height:16px;margin:0}#call{top:13%}
+header{top:2%}h1{font-size:18px;letter-spacing:3px}.logo{width:33px;height:33px;font-size:22px}nav{gap:4px}nav button,select{height:35px;font-size:15px;width:34px}select{font-size:11px;width:86px;padding:0 3px}button{padding:0 10px;font-size:12px}footer{gap:5px;bottom:4%}
+}
+@media(max-height:570px){header{top:1%}#call{top:2%;font-size:16px}footer{bottom:1%}button,select,nav button{height:32px;font-size:11px}.logo{display:none}h1{font-size:15px}nav button{width:28px}aside{top:32%}.name{font-size:15px}}
+.taken{max-width:100%;line-height:1.18;overflow-wrap:anywhere;letter-spacing:1px}
+#call{padding:5px 14px;border-radius:9px;background:radial-gradient(ellipse,#110809a3,transparent 75%)}
+.film #call{font-size:clamp(19px,4.5vmin,32px);top:6%;text-shadow:0 1px 4px #000,0 0 14px #000}
+.film #call small{color:#ffdaa2}
+dialog{width:min(340px,94vw);padding:20px;background:linear-gradient(#29191b,#110c0e);border-color:#997041}
+dialog button{width:100%;margin:3px 0;min-height:38px}dialog h2{margin-bottom:12px}dialog button:last-child{color:#ecbb85}
+@media(max-aspect-ratio:6/5){aside{bottom:12%}.taken{font-size:12px;letter-spacing:0}#call{top:11%}.crest{font-size:24px}.name{font-size:16px}.film #call{top:9%}}
+@media(max-width:425px){h1{font-size:16px;letter-spacing:2px}h1 small{font-size:8px;letter-spacing:1.8px}header .row{gap:5px}.logo{width:28px;height:28px;font-size:17px}nav button{width:30px}select{width:75px}footer button{padding:0 9px}}
+@media(max-width:355px){.logo{display:none}h1{font-size:14px}footer button{padding:0 7px;font-size:11px}}
+@media(max-height:650px) and (max-aspect-ratio:6/5){aside{top:auto;bottom:11%}.crest{display:none}#call{top:10%;font-size:16px}footer{bottom:2%}.taken{font-size:11px}}
+@media(max-height:570px) and (min-aspect-ratio:6/5){#call{font-size:15px;top:0}#call small{font-size:8px}nav{gap:4px}select{padding:0 4px}aside .crest{font-size:30px}.taken{font-size:13px;letter-spacing:0}.film #call{top:5%}}
+.tabs{display:flex;gap:4px;margin-bottom:9px}.tabs button{padding:0 6px;height:36px;min-height:0;background:#140d10}.tabs [aria-pressed=true]{background:#efc78b;color:#25130c} @media(max-height:555px){dialog{width:min(510px,93vw);padding:12px}dialog h2{font-size:18px;margin-bottom:6px}dialog:has(.tabs)>button{width:49%;height:34px;min-height:0;font-size:11px}}
+nav #mode,nav #level,#clock{width:auto;font-size:13px;padding:0 13px;white-space:nowrap}
+#clock{font-size:20px;color:#ffdaa1;font-weight:700;font-variant-numeric:tabular-nums}
+#clock.urgent,.warn,.hearts{color:#ff9578}
+.hearts{font-size:27px;letter-spacing:4px}
+#modeName{letter-spacing:2px}
+dialog{max-height:93dvh;overflow:auto;overscroll-behavior:contain}
+dialog p{font-size:14px;line-height:1.5;color:#f3d9b9}
+dialog .option{height:auto;padding:12px 15px;text-align:left;line-height:1.3;font-size:15px;white-space:pre-wrap;color:#ffdfad}
+.option span{display:block;font-size:12px;color:#d9bba6;font-weight:400;margin-top:4px;white-space:normal}
+.option.current,.option.current:hover{border-color:#d9a556;background:#492f20}
+.option.current:before{float:right;content:"✓";color:#ffdb8c}
+.puzzle-set h3{font-weight:600;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#efbd79;margin:14px 0 8px}
+.puzzle-set div{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.puzzle-set button{padding:0;margin:0;position:relative;min-height:36px}
+.puzzle-set button.complete{color:#abebcf;background:#184034;border-color:#367961}
+.puzzle-set .complete:after{content:"✓";font-size:9px;position:absolute;right:3px;top:0}
+.puzzle-set .here{outline:2px solid #f5c87b}
+.puzzle-set{margin-bottom:16px}
+#call small.warn{color:#ffb294}#call small.san{color:#a8f2cf;text-transform:none;font-size:13px;letter-spacing:1px}
+@media(max-width:840px){header{left:2%;right:2%}nav{gap:4px}nav #mode,nav #level,#clock{font-size:12px;padding:0 9px}#clock{font-size:17px}nav button{width:33px}.row{gap:5px}h1{font-size:17px;letter-spacing:2px}h1 small,#modeName{font-size:9px;letter-spacing:1.3px}.logo{display:none}}
+@media(max-width:425px){nav #mode,nav #level{font-size:11px;padding:0 8px}h1{font-size:15px}nav button{width:30px}.hearts{font-size:18px}}
+@media(max-width:360px){h1{font-size:13px;letter-spacing:1px}nav #mode,nav #level{padding:0 5px}nav button{width:28px}#modeName{font-size:8px;letter-spacing:.7px}}
+@media(max-aspect-ratio:6/5) and (max-height:650px){.crest.hearts{display:block;font-size:14px}}
+@media(min-aspect-ratio:6/5) and (max-width:970px){header{top:2%}body:not(.film) #call{left:37%;font-size:16px;top:2%}#call small{font-size:9px;letter-spacing:.6px}}
+@media(min-aspect-ratio:6/5) and (max-width:690px){header h1{display:none}body:not(.film) #call{left:2%;transform:none;font-size:14px;padding:1px;text-align:left}header{justify-content:flex-end}#call small{font-size:8px}nav button{width:28px}nav #mode,nav #level{font-size:11px;padding:0 6px}}
+@media(max-height:540px){dialog .option{padding:6px 11px;font-size:13px}dialog .option span{font-size:11px;margin-top:1px}.puzzle-set div{grid-template-columns:repeat(9,1fr)}.puzzle-set button{min-height:30px}}
+
+</style><link rel="stylesheet" href="match.css"><link rel="stylesheet" href="arena.css"><link rel="stylesheet" href="ui.css">
+<canvas></canvas>
+<header><div class=row><div class=logo>♞</div><h1>ECLIPSE<small id=modeName>vs CPU</small></h1></div>
+<nav><button id=mode class=gold>Modes ▾</button><button id=level title="CPU difficulty" aria-label="CPU difficulty">Medium ▾</button><span id=clock hidden>1:30</span><button id=view title="Switch camera">◈</button><button id=sound title="Toggle audio">♫</button><button id=help title="How to play">?</button></nav></header>
+<aside id=white></aside><aside id=black></aside><div id=call></div>
+<footer>
+<section id="tools"><button id="talk">Chat</button><button id="taunt"><i class="sticker" aria-hidden="true"></i>Taunts</button><button id="pause">Ⅱ Pause</button><button id="scores">Scores</button></section>
+<section id="moves"><button id=undo>↶ &nbsp;Undo</button><button class=gold id=demo>▶︎ &nbsp;Animations</button><button id=reset>New game</button></section></footer><button id=skip>Skip ›</button>
+<dialog id="menu"></dialog>
+<dialog id="break" aria-label="Game paused"><small>Game paused</small><strong id="reserve">05:00</strong><p>Shared pause time left. Play resumes automatically at zero.</p><button class="gold" id="resume">Resume game</button></dialog>
+<dialog id="lounge" aria-labelledby="chatTitle">
+<div class="chatHead"><h2 id="chatTitle">Match chat</h2><button id="closeChat" aria-label="Close chat">✕</button></div>
+<div id="authors"><button data-side="w">White</button><button data-side="b">Black</button></div>
+<div id="feed" role="log"></div>
+<form id="sendForm"><input id="draft" placeholder="Say something…" maxlength="140" autocomplete="off" aria-label="Message"><button class="gold">Send</button></form>
+<section id="emotes" hidden><div id="emoteGrid"></div>
+<details><summary>Quick phrases</summary><div id="quips"></div></details></section>
+<button id="chatToggle">Quick taunts</button>
+</dialog>
+<dialog id="profile" aria-labelledby="heroTitle">
+<form id="heroForm">
+<div class="chatHead"><h2 id="heroTitle">Player profile</h2><button type="button" id="cancelProfile" aria-label="Close profile">✕</button></div>
+<small id="seat"></small><div id="heroPreview"></div>
+<label for="nickname">Display name</label><input id="nickname" autocomplete="off" maxlength="16" enterkeyhint="done">
+<div id="heroGrid" role="group" aria-label="Choose an avatar"></div>
+<button class="gold">Save profile</button>
+</form></dialog>
+<canvas id="reactions" hidden aria-hidden="true"></canvas>
+<div id="bubble" role="status" hidden></div>
+<script src=config.js></script><script src=fx3d.js></script><script src=online.js></script><script src=game.js></script><script src=menu.js></script></html>
