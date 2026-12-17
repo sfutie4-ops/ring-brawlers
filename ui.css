@@ -192,3 +192,9 @@ header nav button{min-width:44px;min-height:44px}
 body.home #movestrip,body.film #movestrip,body[data-mode="solve"] #movestrip,body[data-mode="rush"] #movestrip{display:none}
 @media(max-aspect-ratio:6/5){#movestrip{bottom:calc(13% + 114px)}}
 @media(min-aspect-ratio:6/5){#movestrip{left:50%;right:auto;transform:translateX(-50%);max-width:60vw;bottom:calc(3% + 58px)}}
+.homeNav2{display:flex;flex-direction:column;gap:9px}
+.homeNav2 .hbtn.big{min-height:66px}.homeNav2 .hbtn.big b{font-size:18px}
+.tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.tile{height:auto;padding:10px 2px 8px;display:flex;flex-direction:column;align-items:center;gap:4px;font:600 11.5px system-ui;border-radius:16px;background:linear-gradient(160deg,#341d1ee8,#170d10f0);animation:rise .5s cubic-bezier(.2,.9,.3,1.1) both;animation-delay:calc(var(--i)*45ms)}
+.tile span{font-size:22px;color:#ffd794}
+.links{display:flex;justify-content:center;gap:6px}.links button{height:34px;background:none;border:0;color:#d9b48f;font-size:12.5px;text-decoration:underline;text-underline-offset:3px}

@@ -96,18 +96,16 @@
   /* ---------- views ---------- */
   function vMain() {
     const s = ON().state(), n = s.players.length + (s.status === "online" ? 1 : 0), m = kt().mode();
-    const items = [
-      inProgress() ? ["resume", "\u25B6", "Resume game", MODE[m] + (m === "online" && s.match ? " · vs " + esc(s.match.opp.name) : ""), "gold big"] : null,
-      ["cpu", "\u265A", "Play vs CPU", LV[kt().level()]?.[0] + " · " + cpuMin + " min", inProgress() ? "big" : "gold big"],
-      ["online", "\u{1F310}", "Play Online", s.status === "online" ? n + (n === 1 ? " player" : " players") + " online · ranked" : s.status === "connecting" ? "Connecting…" : "Ranked matches · chat & taunts", "big"],
-      ["local", "\u265F", "2 Players", "Pass & play"],
-      ["puzzles", "\u25C6", "Puzzles", "Solve It · Puzzle Rush"],
-      ["rankings", "\u{1F3C6}", "Rankings", "Global ELO"],
-      ["showcase", "\u2726", "Animations", "Piece showcase"],
-      ["settings", "\u2699", "Settings", (FX().presets[FX().settings.quality]?.label || "") + " · " + (FX().settings.fps ? FX().settings.fps + " fps cap" : "native Hz")],
-      ["help", "?", "How to play", "Rules, online, taunts"]
+    const res = inProgress();
+    const big = [
+      res ? ["resume", "\u25B6", "Continue game", MODE[m] + (m === "online" && s.match ? " · vs " + esc(s.match.opp.name) : "")] : null,
+      ["online", "\u{1F310}", "Play Online", s.status === "online" ? n + (n === 1 ? " player" : " players") + " online" : "Ranked games vs real people"],
+      ["cpu", "\u265A", "Play vs Computer", LV[kt().level()]?.[0] + " · " + cpuMin + " min"]
     ].filter(Boolean);
-    body.innerHTML = `<div class="homeNav">${items.map(([k, ic, t, sub, cls = ""], i) => `<button class="hbtn ${cls}" data-go="${k}" style="--i:${i}"><span class="ic">${ic}</span><span class="tx"><b>${t}</b><small>${sub}</small></span><span class="ch">\u203A</span></button>`).join("")}</div>`;
+    const small = [["local", "\u265F", "2 Players"], ["puzzles", "\u25C6", "Puzzles"], ["rankings", "\u{1F3C6}", "Rankings"], ["settings", "\u2699", "Settings"]];
+    body.innerHTML = `<div class="homeNav2">${big.map(([k, ic, tt, sub], i) => `<button class="hbtn big ${i === 0 ? "gold" : ""}" data-go="${k}" style="--i:${i}"><span class="ic">${ic}</span><span class="tx"><b>${tt}</b><small>${sub}</small></span><span class="ch">\u203A</span></button>`).join("")}
+      <div class="tiles">${small.map(([k, ic, tt], i) => `<button class="tile" data-go="${k}" style="--i:${i + 3}"><span>${ic}</span>${tt}</button>`).join("")}</div>
+      <div class="links"><button data-go="showcase">\u2726 Watch animations</button><button data-go="help">? How to play</button></div></div>`;
     body.querySelectorAll("[data-go]").forEach(b => b.onclick = () => {
       const k = b.dataset.go;
       if (k === "resume") return enterGame();
