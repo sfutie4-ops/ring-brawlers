@@ -719,11 +719,13 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       uBoost.value = bloomOn() && B?.hdr !== false ? 1.3 : 1;
       floaty(dt);
       flush(ADD); flush(SMK);
+      ADD.mesh.visible = now < ADD.until + 0.05; SMK.mesh.visible = now < SMK.until + 0.05; // skip empty particle draws
       needs = needs || mv || s1 || s2 || alive() || P().living || attract;
       if (pendingPR) { pendingPR = false; A.renderer.setPixelRatio(pixelRatio()); needs = true; }
       if (needs) {
         const R = A.renderer;
-        R.shadowMap.needsUpdate = dirty || ((cbs.length > 0 || busyNow) && (frames & 1) === 0) || (st.sel != null && frames % 4 === 0);
+        const shT = ts - (tick.sh || 0) >= 15.5; R.shadowMap.needsUpdate = dirty || ((cbs.length > 0 || busyNow) && shT) || (st.sel != null && ts - (tick.sh || 0) >= 60);
+        if (R.shadowMap.needsUpdate) tick.sh = ts;
         draw(); frames++;
         if (cap || P().living) adapt(raw_dt);
       }
@@ -745,7 +747,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     if (med > target * 1.35) { slowT += d; fastT = 0; } else if (med < target * 1.08) { fastT += d; slowT = 0; }
     if (slowT > 650) {
       slowT = 0; deltas.length = 0;
-      if (P().bloom && !bloomOff) bloomOff = true; else if (dyn > 0.52) { dyn = Math.max(0.5, dyn - 0.08); resize(); }
+      if (P().bloom && !bloomOff) bloomOff = true; else if (dyn > 0.86) { dyn = Math.max(0.85, dyn - 0.05); resize(); }
     } else if (fastT > 6000 && (dyn < 1 || bloomOff)) {
       fastT = 0; deltas.length = 0;
       if (autoCap) autoCap = 0; else if (bloomOff) bloomOff = false; else { dyn = Math.min(1, dyn + 0.05); resize(); }
