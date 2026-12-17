@@ -12,7 +12,7 @@
   };
   const coarse = matchMedia("(pointer: coarse)").matches;
   const reducedOS = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let S = { quality: coarse ? "hd" : "uhd", fps: 0, meter: false, motion: reducedOS ? "reduced" : "full" };
+  let S = { quality: coarse ? "hd" : "uhd", fps: 0, anim: 0.62, meter: false, motion: reducedOS ? "reduced" : "full" };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
   S.quality = { battery: "hd", balanced: "hd", high: "uhd", ultra: "4k" }[S.quality] || S.quality;
   if (!PRESETS[S.quality]) S.quality = coarse ? "hd" : "uhd";
@@ -367,7 +367,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
   }
   function fatality(type, from, to, victim, vColor) {
     const x = to.x, z = to.z, big = victim && victim !== "p";
-    if (big && !calm()) { slowMo = 0.75; punch = 1; punchAt = new T.Vector3(x, 0.4 + A.board.position.y, z); }
+    if (big && !calm()) { slowMo = 0.75 * Math.min(1, (+S.anim || 0.62) + 0.15); punch = 1; punchAt = new T.Vector3(x, 0.4 + A.board.position.y, z); }
     finisherUI(type, big);
     if (type === "p") { // scrappy brawler: fire uppercut column
       for (let i = 0; i < qty(70); i++) emit(ADD, { x: x + rnd(-0.2, 0.2), y: rnd(0, 0.3), z: z + rnd(-0.2, 0.2), vx: rnd(-0.3, 0.3), vy: rnd(3, 6.5), vz: rnd(-0.3, 0.3), life: rnd(0.5, 0.9), c: C(EMBER[i % 5]), s0: rnd(0.12, 0.22), s1: 0.02, drag: 1.2, k: 4 });
@@ -895,6 +895,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       A?.board?.traverse(o => { if (o.isMesh && o.geometry?.parameters?.width === 0.194) o.rotation.z = flipped ? Math.PI : 0; });
       A?.relayout?.(); dirty = true; wake();
     },
+    speed: () => Math.min(1.4, Math.max(0.4, +S.anim || 0.62)),
     set(key, val) {
       S[key] = val;
       try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {}

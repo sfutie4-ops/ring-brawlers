@@ -223,6 +223,7 @@
     const S = FX().settings, st = FX().stats(), P = FX().presets;
     const desc = { hd: "Sharp 2× picture · smoothest on phones", uhd: "2.5× picture + glow and light effects", "4k": "3× picture · every effect at maximum" };
     const p = panel("Settings", `<h3>Picture quality</h3><div class="levels">${Object.keys(P).map(k => `<button class="opt" data-q="${k}" aria-pressed="${S.quality === k}"><b>${P[k].label}</b><small>${desc[k]}</small></button>`).join("")}</div>
+      <h3>Move speed</h3><div class="chips">${[[0.62, "Fast"], [1, "Normal"], [1.3, "Cinematic"]].map(([v, t]) => `<button class="chip" data-anim="${v}" aria-pressed="${(+S.anim || 0.62) === v}">${t}</button>`).join("")}</div>
       <h3>Smoothness <small class="hz">your screen ≈ ${st.hz} Hz</small></h3><div class="chips">${[[0, "Max"], [144, "144"], [120, "120"], [60, "60"]].map(([v, t]) => `<button class="chip" data-fps="${v}" aria-pressed="${S.fps === v}">${t}</button>`).join("")}</div>
       <p class="note">Max uses your screen's full refresh rate. If a phone can't keep up, the picture adjusts slightly so play stays smooth.</p>
       <div class="toggles">
@@ -232,6 +233,7 @@
         <button class="tog" id="sSound" aria-pressed="${!G().muted()}">Sound</button>
       </div>`);
     p.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { FX().set("quality", b.dataset.q); view("settings"); });
+    p.querySelectorAll("[data-anim]").forEach(b => b.onclick = () => { FX().set("anim", +b.dataset.anim); view("settings"); });
     p.querySelectorAll("[data-fps]").forEach(b => b.onclick = () => { FX().set("fps", +b.dataset.fps); view("settings"); });
     $("#sMeter", p).onclick = () => { FX().set("meter", !FX().settings.meter); view("settings"); };
     $("#sMotion", p).onclick = () => { FX().set("motion", FX().settings.motion === "reduced" ? "full" : "reduced"); view("settings"); };
