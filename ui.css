@@ -207,3 +207,16 @@ html,body{overscroll-behavior:none}
 .plist .pl:nth-child(n+4){display:none}
 .board li:nth-child(n+9){display:none}
 @media(max-aspect-ratio:6/5){#home:not([data-view="main"]) .homeCard{max-height:calc(100dvh - 16px)}}
+/* slimmer player bars so the board shows bigger */
+@media(max-aspect-ratio:6/5){
+ body:not(.home) aside{padding:3px 8px!important;column-gap:8px;grid-template-columns:auto 1fr auto!important}
+ body:not(.home) aside .seatName{grid-column:1;grid-row:1}
+ body:not(.home) aside .seatName .badge .portrait{width:28px!important}
+ body:not(.home) aside .seatName .badge strong{font-size:14px!important;max-width:30vw}
+ body:not(.home) aside .identity{grid-column:2;grid-row:1;padding-left:0;font-size:11px!important;opacity:.8}
+ body:not(.home) aside .tally{grid-column:3;grid-row:1;flex-direction:row;align-items:center;gap:6px}
+ body:not(.home) aside .tally strong{font-size:17px!important;min-width:62px;padding:2px 8px}
+ body:not(.home) aside .tally b{font-size:9px!important}
+ body:not(.home) #call{top:calc(env(safe-area-inset-top) + 98px)!important}
+ #movestrip{bottom:calc(13% + 46px)!important}
+}

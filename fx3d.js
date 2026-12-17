@@ -750,6 +750,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     get settings() { return Object.assign({}, S); },
     presets: PRESETS,
     pixelRatio,
+    zoom: t => t < 1.2 ? 0.95 : 0.96,
     ovRes: () => coarse || !P().bloom ? 1 : Math.min(1.45, devicePixelRatio || 1),
     init(api) {
       A = api; T = api.T;
