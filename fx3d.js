@@ -254,13 +254,14 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
   let firstKid = null;
   const flt = { tx: 0, tz: 0, vx: 0, vz: 0, gx: 0, gz: 0 };
   function floaty(dt) {
-    if (!A.floatObjs) A.floatObjs = [A.board, A.group, A.marks, rim, sel, chk];
+    if (!A.floatObjs) A.floatObjs = [A.board, A.group, A.marks, sel, chk];
     const on = !calm();
     // spring the tilt toward its goal, goal decays back to level
     flt.gx *= Math.exp(-dt * 2.2); flt.gz *= Math.exp(-dt * 2.2);
     flt.vx += ((flt.gx - flt.tx) * 40 - flt.vx * 7) * dt; flt.vz += ((flt.gz - flt.tz) * 40 - flt.vz * 7) * dt;
     flt.tx += flt.vx * dt; flt.tz += flt.vz * dt;
-    const y = on ? 0.05 * Math.sin(now * 0.9) : 0, rx = on ? flt.tx + 0.006 * Math.sin(now * 0.7) : 0, rz = on ? flt.tz + 0.006 * Math.sin(now * 0.55 + 1) : 0;
+    const y = on ? 0.32 + 0.16 * Math.sin(now * 0.8) + 0.04 * Math.sin(now * 2.1) : 0, rx = on ? flt.tx + 0.018 * Math.sin(now * 0.6) : 0, rz = on ? flt.tz + 0.016 * Math.sin(now * 0.5 + 1) : 0;
+    rim.material.uniforms.uI.value *= on ? 1.35 - 0.25 * Math.sin(now * 0.8) : 1;
     for (const o of A.floatObjs) { o.position.y = (o.userData.fy ??= o.position.y) + y; o.rotation.x = (o.userData.frx ??= o.rotation.x) + rx; o.rotation.z = (o.userData.frz ??= o.rotation.z) + rz; }
     return on;
   }
@@ -401,13 +402,14 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     busyNow = A.busy();
     let needs = dirty || cbs.length > 0;
     if (ok) {
-      ambient(dt); idle(dt); floaty(dt);
+      ambient(dt); idle(dt);
       const mv = camera(dt);
       const s1 = fadeRune(sel, st.sel, dt), s2 = fadeRune(chk, st.check, dt);
       if (fl.t < 1) { fl.t = Math.min(1, fl.t + dt / fl.dur); fl.light.intensity = fl.peak * (1 - fl.t) ** 2; needs = true; } else fl.light.intensity = 0;
       if (shakeAmt > 0) { shakeAmt = Math.max(0, shakeAmt - dt * 1.7); needs = true; }
       rim.material.uniforms.uI.value = 0.66 + 0.12 * Math.sin(now * 1.3);
       uBoost.value = bloomOn() && B?.hdr !== false ? 1.6 : 1;
+      floaty(dt);
       flush(ADD); flush(SMK);
       needs = needs || mv || s1 || s2 || alive() || P().living || attract;
       if (pendingPR) { pendingPR = false; A.renderer.setPixelRatio(pixelRatio()); needs = true; }
