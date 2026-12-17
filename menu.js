@@ -222,7 +222,7 @@
   }
   function vSettings() {
     const S = FX().settings, st = FX().stats(), P = FX().presets;
-    const desc = { ultra: "4K: bloom, 3× resolution, 4096 shadows", high: "Bloom, 2.5× HD resolution", balanced: "No bloom, smooth on most phones", battery: "Renders only when something moves" };
+    const desc = { ultra: "4K: bloom, 3× resolution, best effects", high: "Bloom, 2× HD resolution", balanced: "Smooth on phones, 1.5× resolution", battery: "Renders only when something moves" };
     const p = panel("Settings", `<h3>Graphics</h3><div class="levels">${Object.keys(P).map(k => `<button class="opt" data-q="${k}" aria-pressed="${S.quality === k}"><b>${P[k].label}</b><small>${desc[k]}</small></button>`).join("")}</div>
       <h3>Frame rate <small class="hz">screen ≈ ${st.hz} Hz</small></h3><div class="chips">${[[0, "Native max"], [120, "120"], [60, "60"], [30, "30"]].map(([v, t]) => `<button class="chip" data-fps="${v}" aria-pressed="${S.fps === v}">${t}</button>`).join("")}</div>
       <p class="note">Native max follows your display — 60, 120, 144, 240 Hz or higher. Resolution adapts automatically if frames drop.</p>

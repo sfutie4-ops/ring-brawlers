@@ -4,16 +4,16 @@
    living idle board and smooth camera moves. Uses the game's bundled three.js. */
 (() => {
   "use strict";
-  const KEY = "eclipse.gfx";
+  const KEY = "eclipse.gfx.v2";
   const PRESETS = {
     ultra: { dpr: 3, bloom: true, fx: 1, living: true, label: "Ultra" },
     high: { dpr: 2, bloom: true, fx: 0.85, living: true, label: "High" },
-    balanced: { dpr: 2, bloom: false, fx: 0.65, living: true, label: "Balanced" },
-    battery: { dpr: 1.5, bloom: false, fx: 0.4, living: false, label: "Battery saver" }
+    balanced: { dpr: 1.5, bloom: false, fx: 0.65, living: true, label: "Balanced" },
+    battery: { dpr: 1.25, bloom: false, fx: 0.4, living: false, label: "Battery saver" }
   };
   const coarse = matchMedia("(pointer: coarse)").matches;
   const reducedOS = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let S = { quality: coarse ? "high" : "ultra", fps: 0, meter: false, motion: reducedOS ? "reduced" : "full" };
+  let S = { quality: coarse ? "balanced" : "high", fps: 0, meter: false, motion: reducedOS ? "reduced" : "full" };
   try { Object.assign(S, JSON.parse(localStorage.getItem(KEY)) || {}); } catch {}
   if (!PRESETS[S.quality]) S.quality = "high";
   const P = () => PRESETS[S.quality];
@@ -21,7 +21,7 @@
 
   let A = null, T = null, ok = false, raw = null;
   let queue = [], dirty = true, running = false, lastTick = 0, lastFrame = 0, t0 = performance.now();
-  let now = 0, dyn = 1, bloomOff = false, attract = false, attractA = 0, flipped = false;
+  let now = 0, autoCap = 0, dyn = 1, bloomOff = false, attract = false, attractA = 0, flipped = false;
   let shakeAmt = 0, frames = 0, meterT = 0, meterEl = null, deltas = [], slowT = 0, fastT = 0, hz = 60;
   const st = { sel: null, check: null, mateKey: "", checkT: 0, emberT: 0 };
   const uTime = { value: 0 }, uBoost = { value: 1 }, uWind = { value: 0.12 }, uShock = { value: null };
@@ -227,7 +227,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       emit(ADD, { x: from.x + (to.x - from.x) * u, y: 0.15 + h, z: from.z + (to.z - from.z) * u, vy: 0.1, life: 0.55, c: C(u < 0.5 ? c1 : c2), a: 0.7, s0: 0.11, s1: 0.01, k: 0, delay: u * 0.25 }); }
   }
   function wind(dt) { // drifting wisps and ash carried by the wind
-    st.windT = (st.windT || 0) + dt * 5 * P().fx;
+    st.windT = (st.windT || 0) + dt * (coarse ? 2 : 5) * P().fx;
     while (st.windT > 1) { st.windT--;
       const z = rnd(-7, 7), y = rnd(0, 2.2);
       emit(ADD, { x: -9, y, z, vx: rnd(1.8, 3.2), vy: rnd(-0.05, 0.1), vz: rnd(-0.2, 0.2), life: rnd(4, 6), c: C(Math.random() < 0.6 ? 0xffb37a : 0xff7a3a), a: 0.18, s0: rnd(0.14, 0.24), s1: 0.08, k: 4 });
@@ -481,7 +481,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
   let frozen = false, sdt = 1 / 60;
   function tick(ts) {
     if (frozen) { running = false; return; }
-    const cap = S.fps;
+    const cap = S.fps || autoCap;
     if (cap && lastFrame && ts - lastFrame < 1000 / cap - 1.2) { requestAnimationFrame(tick); return; }
     const raw_dt = lastTick ? ts - lastTick : 16.7; lastTick = ts;
     sdt += (Math.min(raw_dt, 100) / 1000 - sdt) * 0.25; const dt = sdt;
@@ -506,7 +506,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (pendingPR) { pendingPR = false; A.renderer.setPixelRatio(pixelRatio()); needs = true; }
       if (needs) {
         const R = A.renderer;
-        R.shadowMap.needsUpdate = dirty || cbs.length > 0 || busyNow || st.sel != null;
+        R.shadowMap.needsUpdate = dirty || ((cbs.length > 0 || busyNow || st.sel != null) && (!coarse || (frames & 1) === 0));
         draw(); frames++;
         if (cap || P().living) adapt(raw_dt);
       }
@@ -528,10 +528,10 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     if (med > target * 1.35) { slowT += d; fastT = 0; } else if (med < target * 1.08) { fastT += d; slowT = 0; }
     if (slowT > 650) {
       slowT = 0; deltas.length = 0;
-      if (dyn > 0.62) { dyn = Math.max(0.6, dyn - 0.1); resize(); } else if (P().bloom && !bloomOff) bloomOff = true;
+      if (dyn > 0.62) { dyn = Math.max(0.6, dyn - 0.1); resize(); } else if (P().bloom && !bloomOff) bloomOff = true; else if (!S.fps && !autoCap && hz > 60) autoCap = 60;
     } else if (fastT > 6000 && (dyn < 1 || bloomOff)) {
       fastT = 0; deltas.length = 0;
-      if (bloomOff) bloomOff = false; else { dyn = Math.min(1, dyn + 0.05); resize(); }
+      if (autoCap) autoCap = 0; else if (bloomOff) bloomOff = false; else { dyn = Math.min(1, dyn + 0.05); resize(); }
     }
   }
   let pendingPR = false;
@@ -554,6 +554,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     get settings() { return Object.assign({}, S); },
     presets: PRESETS,
     pixelRatio,
+    ovRes: () => coarse || !P().bloom ? 1 : Math.min(1.45, devicePixelRatio || 1),
     init(api) {
       A = api; T = api.T;
       ok = !!api.renderer.isWebGLRenderer;
@@ -563,21 +564,21 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       cam.pos = new T.Vector3(); cam.aim = new T.Vector3(); cam.lp = new T.Vector3(); cam.la = new T.Vector3();
       api.renderer.shadowMap.autoUpdate = false;
       api.scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) o.shadow.mapSize.set(coarse ? 1536 : 3072, coarse ? 1536 : 3072); });
-      ADD = system(coarse ? 1600 : 2600, 2); SMK = system(400, 1);
+      ADD = system(coarse ? 1100 : 2600, 2); SMK = system(400, 1);
       rim = new T.Mesh(new T.PlaneGeometry(12.5, 12.5), new T.ShaderMaterial({ uniforms: { uTime, uBoost, uI: { value: 1 }, uCol: { value: C(0xff3d0c).clone() }, uHot: { value: C(0xffb347).clone() } },
         vertexShader: RIM_V, fragmentShader: RIM_F, transparent: true, depthWrite: false, blending: 2, premultipliedAlpha: true }));
       rim.rotation.x = -Math.PI / 2; rim.position.y = -0.41; rim.renderOrder = 5; api.scene.add(rim);
       sel = rune(0xffc861); chk = rune(0xff2a1a);
       fl.light = new T.PointLight(0xffaa55, 0, 6, 2); api.scene.add(fl.light);
-      try { // reflections: an environment of lava glow below, eclipse corona above, cool fill on the side
+      if (!coarse) try { // reflections: an environment of lava glow below, eclipse corona above, cool fill on the side
         const es = new T.Scene(), basic = (c) => new T.Basic({ color: c, side: 2 });
         es.add(new T.Mesh(new T.Box(30, 30, 30), new T.Basic({ color: 0x14060a, side: 1 })));
         const pl = (w, h, x, y, z, c, rx = 0, ry = 0) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), basic(c)); m.position.set(x, y, z); m.rotation.set(rx, ry, 0); es.add(m); };
         pl(30, 30, 0, -8, 0, 0xff4a10, -Math.PI / 2); pl(9, 9, 0, 9, -9, 0xffd27a, 0.6); pl(14, 4, 0, 2, -13, 0xff6a1a); pl(6, 6, -12, 5, 6, 0x5a6cff, 0, Math.PI / 2); pl(6, 6, 12, 6, 2, 0xffe2b0, 0, -Math.PI / 2);
         const pm = new T.PMREM(api.renderer); api.scene.environment = pm.fromScene(es, 0.04).texture; api.scene.environmentIntensity = 0.45; pm.dispose();
       } catch (e) { console.warn("env", e); }
-      lava = new T.PointLight(0xff5a14, 5, 11, 1.6); lava.position.set(0, 0.2, 6.6); api.scene.add(lava);
-      lava2 = new T.PointLight(0xff3d0c, 3, 11, 1.6); lava2.position.set(0, 0.2, -6.6); api.scene.add(lava2);
+      if (!coarse) { lava = new T.PointLight(0xff5a14, 5, 11, 1.6); lava.position.set(0, 0.2, 6.6); api.scene.add(lava);
+      lava2 = new T.PointLight(0xff3d0c, 3, 11, 1.6); lava2.position.set(0, 0.2, -6.6); api.scene.add(lava2); }
       api.scene.traverse(o => { if (!o.isDirectionalLight) return; const warm = o.color.equals(C(0xff713d)); if (warm || o.color.equals(C(0xb0caff))) lights.push({ o, base: o.intensity, amp: warm ? 0.09 : 0.03, ph: Math.random() * 6 }); });
       setupPost();
       wake();
