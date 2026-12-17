@@ -688,6 +688,32 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     dirty = true; A.renderer.shadowMap.needsUpdate = true; wake();
   }
 
+  /* ---------- long moves: booster flight instead of sprinting ---------- */
+  const jets = [];
+  const easeJet = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2; // gentle take-off, fast cruise, soft landing
+  function flyJets(dt) {
+    for (let i = jets.length - 1; i >= 0; i--) {
+      const j = jets[i], g = j.g, x = Math.min(1, j.x);
+      if (j.done || !g.parent) { jets.splice(i, 1); continue; }
+      const L = j.from.distanceTo(j.to), p = easeJet(x), lift = Math.min(1.3, 0.35 + L * 0.12) * Math.sin(Math.PI * Math.min(1, x * 1.08)) ** 0.8;
+      g.position.x = j.from.x + (j.to.x - j.from.x) * p; g.position.z = j.from.z + (j.to.z - j.from.z) * p;
+      g.position.y = j.from.y + Math.max(0, lift);
+      const thrust = x < 0.15 ? 1.4 : x > 0.85 ? 1.2 : 0.75; // big burn at take-off and braking burn before landing
+      if (x < 0.97 && ok) {
+        const n = Math.max(1, Math.round(qty(5) * thrust)), dx = j.to.x - j.from.x, dz = j.to.z - j.from.z, dl = Math.hypot(dx, dz) || 1;
+        for (let k = 0; k < n; k++) {
+          const hot = Math.random() < 0.45;
+          emit(ADD, { x: g.position.x + rnd(-0.06, 0.06), y: g.position.y + 0.02, z: g.position.z + rnd(-0.06, 0.06),
+            vx: -dx / dl * rnd(0.3, 0.9) + rnd(-0.25, 0.25), vy: -rnd(1.4, 2.6) * thrust, vz: -dz / dl * rnd(0.3, 0.9) + rnd(-0.25, 0.25),
+            life: rnd(0.18, 0.34), c: C(hot ? 0xbfe6ff : Math.random() < 0.5 ? 0xffb347 : 0xff6a1f), s0: rnd(0.13, 0.24) * thrust, s1: 0.03, drag: 2.2, k: hot ? 0 : 1 });
+        }
+        if (Math.random() < 0.35 * thrust) emit(SMK, { x: g.position.x, y: Math.max(0.05, g.position.y - 0.15), z: g.position.z, vx: rnd(-0.2, 0.2), vy: rnd(-0.1, 0.25), vz: rnd(-0.2, 0.2), life: rnd(0.6, 1.0), c: C(0x4a3a36), a: 0.5, s0: 0.12, s1: rnd(0.35, 0.5), drag: 1.2, k: 2 });
+        if (x < 0.12 && !j.lift) { j.lift = true; dust(j.from.x, j.from.z, qty(10), 0xc9a27c, 0.12, 0.6); ring(j.from.x, j.from.z, 0xffb347, 0.15, 1.3, 0.45, 0.6, 0.05); shake(0.08); }
+      }
+      if (x >= 1) { j.done = true; dust(j.to.x, j.to.z, qty(12), 0xc9a27c, 0.12, 0.7); ring(j.to.x, j.to.z, 0x9fd8ff, 0.15, 1.2, 0.4, 0.5, 0.05); shake(0.1); jets.splice(i, 1); }
+    }
+  }
+
   /* ---------- loop ---------- */
   function wake() { if (!running) { running = true; requestAnimationFrame(tick); } }
   let frozen = false, sdt = 1 / 60, tscale = 1, slowMo = 0, vts = 0, punch = 0, punchAt = null;
@@ -704,6 +730,7 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     const cbs = queue; queue = [];
     busyNow = A.busy();
     for (const f of cbs) f(vts);
+    if (jets.length) flyJets(rdt * tscale);
     busyNow = A.busy();
     let needs = dirty || cbs.length > 0;
     if (ok) {
@@ -832,6 +859,8 @@ gl_FragColor=vec4(rgb,clamp(max(s.a,o.a*uOv)+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       const f = mv.__fx || (mv.__fx = { foot: 0, last: null, landed: false, boom: false });
       if (x < 0.02) { f.landed = false; f.boom = false; }
       const p = g.position;
+      if (!f.tilt && !capture && type !== "n" && g.position.distanceTo(dest) > 2.6) { f.jet = { g, from: g.position.clone(), to: dest.clone(), x: 0, done: false, lastFx: 0 }; jets.push(f.jet); }
+      if (f.jet) f.jet.x = x;
       if (!f.tilt) { f.tilt = true; f.start = g.position.clone(); arc(g.position, dest, type); const d = dest.clone().sub(g.position); const L = d.length() || 1; flt.gx = -d.z / L * 0.09; flt.gz = d.x / L * 0.09; }
       if (!f.last || f.last.distanceToSquared(p) > 0.004) { trail(p, type); (f.last ||= p.clone()).copy(p); }
       if (capture && !f.boom && Math.random() < 0.7) { const [c1, c2] = PAL[type] || PAL.p, th = Math.random() * 6.2832, r = rnd(0.2, 0.45);
