@@ -24,14 +24,15 @@
   let now = 0, dyn = 1, bloomOff = false, attract = false, attractA = 0, flipped = false;
   let shakeAmt = 0, frames = 0, meterT = 0, meterEl = null, deltas = [], slowT = 0, fastT = 0, hz = 60;
   const st = { sel: null, check: null, mateKey: "", checkT: 0, emberT: 0 };
-  const uTime = { value: 0 }, uBoost = { value: 1 };
+  const uTime = { value: 0 }, uBoost = { value: 1 }, uWind = { value: 0.12 }, uShock = { value: null };
 
   /* ---------- shaders ---------- */
   const PV = `attribute vec4 aP;attribute vec4 aV;attribute vec4 aC;attribute vec4 aS;attribute vec4 aE;
-uniform float uTime;uniform float uBoost;varying vec2 vUv;varying vec4 vC;varying float vK;varying float vT;
+uniform float uTime;uniform float uBoost;uniform float uWind;varying vec2 vUv;varying vec4 vC;varying float vK;varying float vT;
 void main(){float age=uTime-aP.w;float t=age/max(aV.w,1e-3);vUv=position.xy;vK=aE.x;vT=t;
 if(age<0.0||t>=1.0){gl_Position=vec4(0.0,0.0,2.0,1.0);vC=vec4(0.0);return;}
 float k=aS.z;vec3 p=aP.xyz+(k>1e-3?aV.xyz*(1.0-exp(-k*age))/k:aV.xyz*age);p.y-=0.5*aS.w*age*age;
+if(aE.x>3.5){float w=age*0.35;p.x+=sin(uTime*0.6+aE.z*9.0+p.z*0.7)*w+uWind*age;p.z+=cos(uTime*0.5+aE.z*7.0+p.x*0.6)*w*0.6;}
 float size=mix(aS.x,aS.y,t);vec2 c=position.xy;
 if(aE.x>2.5&&aE.x<3.5){gl_Position=projectionMatrix*viewMatrix*vec4(p+vec3(c.x*size,0.0,c.y*size),1.0);}
 else{vec4 mv=viewMatrix*vec4(p,1.0);
@@ -81,8 +82,9 @@ gl_FragColor=vec4(c/8.0,1.0);}`;
   const UP_F = `uniform sampler2D tMap;uniform sampler2D tBase;uniform vec2 uTx;varying vec2 vUv;
 void main(){vec3 c=texture2D(tMap,vUv+uTx*vec2(-1,0)).rgb+texture2D(tMap,vUv+uTx*vec2(1,0)).rgb+texture2D(tMap,vUv+uTx*vec2(0,-1)).rgb+texture2D(tMap,vUv+uTx*vec2(0,1)).rgb;
 gl_FragColor=vec4(c*0.25+texture2D(tBase,vUv).rgb,1.0);}`;
-  const COMP_F = `uniform sampler2D tScene;uniform sampler2D tBloom;uniform float uStr;varying vec2 vUv;
-void main(){vec4 s=texture2D(tScene,vUv);vec3 b=texture2D(tBloom,vUv).rgb*uStr;
+  const COMP_F = `uniform sampler2D tScene;uniform sampler2D tBloom;uniform float uStr;uniform vec4 uSh;uniform float uAsp;varying vec2 vUv;
+void main(){vec2 uv=vUv;vec2 d=(uv-uSh.xy)*vec2(uAsp,1.0);float r=length(d);float w=uSh.z;float band=exp(-pow((r-w)*14.0,2.0))*uSh.w;vec2 off=normalize(d+1e-5)*band*0.03/vec2(uAsp,1.0);
+vec4 s=texture2D(tScene,uv-off);s.r=texture2D(tScene,uv-off*1.8).r;s.b=texture2D(tScene,uv-off*0.4).b;vec3 b=texture2D(tBloom,uv-off).rgb*uStr+vec3(1.0,0.75,0.5)*band*0.25;
 gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
 #include <colorspace_fragment>
 }`;
@@ -105,7 +107,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       a.setUsage(35048); geo.setAttribute(n, att[n] = a); arr[n] = a.array;
     }
     for (let i = 0; i < max; i++) { arr.aP[i * 4 + 3] = -1e6; arr.aV[i * 4 + 3] = 1; }
-    const mat = new T.ShaderMaterial({ uniforms: { uTime, uBoost }, vertexShader: PV, fragmentShader: PF, transparent: true, depthWrite: false, blending, premultipliedAlpha: true, side: 2 });
+    const mat = new T.ShaderMaterial({ uniforms: { uTime, uBoost, uWind }, vertexShader: PV, fragmentShader: PF, transparent: true, depthWrite: false, blending, premultipliedAlpha: true, side: 2 });
     const mesh = new T.InstancedMesh(geo, mat, max);
     mesh.count = max; mesh.frustumCulled = false; mesh.renderOrder = blending === 2 ? 30 : 20;
     A.scene.add(mesh);
@@ -186,8 +188,10 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
   }
   function captureBurst(pos, type, victim) {
     const [c1, c2] = PAL[type] || PAL.p, v = PAL[victim] || PAL.p, x = pos.x, z = pos.z;
-    glow(x, 0.35, z, 0xfff1d6, 0.2, 1.05, 0.28, 0.75);
-    glow(x, 0.3, z, c1, 0.3, 0.9, 0.5, 0.5);
+    glow(x, 0.35, z, 0xfff1d6, 0.15, 0.7, 0.2, 0.5);
+    glow(x, 0.3, z, c1, 0.2, 0.6, 0.4, 0.35);
+    shockAt(x, z, 1);
+    splash(x, z, c1, qty(28));
     sparks(x, 0.3, z, qty(46), [c1, c2, 0xffffff, v[1]], 3.4, 0.9, { up: 0.05, size: 0.085, str: 0.5 });
     sparks(x, 0.25, z, qty(22), [c2, 0xffe6a8], 1.4, 1.6, { up: 0.4, size: 0.055, grav: 1.2, drag: 1 });
     for (let i = 0; i < qty(24); i++) emit(ADD, { x: x + rnd(-0.3, 0.3), y: rnd(0.1, 0.5), z: z + rnd(-0.3, 0.3), vx: rnd(-0.4, 0.4), vy: rnd(0.3, 1.1), vz: rnd(-0.4, 0.4),
@@ -195,10 +199,30 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     ring(x, z, c1, 0.2, 1.8, 0.6, 1); ring(x, z, 0xfff1d6, 0.15, 1.15, 0.45, 0.7, 0.05); ring(x, z, c2, 0.1, 2.4, 0.9, 0.45, 0.12);
     dust(x, z, qty(12), 0x3b2a2e, 0.2, 0.55);
     for (let i = 0; i < qty(14); i++) emit(SMK, { x: x + rnd(-0.25, 0.25), y: rnd(0.1, 0.4), z: z + rnd(-0.25, 0.25), vx: rnd(-0.3, 0.3), vy: rnd(0.35, 0.8), vz: rnd(-0.3, 0.3), life: rnd(1.4, 2.4), c: C(i % 3 ? 0x2a1e22 : 0x55403a), a: 0.5, s0: 0.15, s1: rnd(0.6, 0.95), drag: 1.2, grav: -0.1, k: 2, spin: rnd(-0.6, 0.6), delay: rnd(0, 0.15) });
-    flash(x, 0.8, z, c1, 9, 0.6);
+    flash(x, 0.8, z, c1, 5, 0.5);
     shake(0.5);
     flt.vx += z * 0.08 + (Math.random() - 0.5) * 0.9; flt.vz -= x * 0.08 + (Math.random() - 0.5) * 0.9;
     for (let i = 0; i < qty(10); i++) { const th = Math.random() * 6.2832; emit(ADD, { x, y: 0.02, z, vx: Math.cos(th) * 2.6, vz: Math.sin(th) * 2.6, vy: 0.05, life: 0.5, c: C(c2), s0: 0.12, s1: 0.02, drag: 3, k: 1, str: 0.6 }); }
+  }
+  const sh = { x: 0.5, y: 0.5, t: 9, s: 0 };
+  function shockAt(x, z, strength) { if (calm()) return; const v = new T.Vector3(x, 0.2 + A.board.position.y, z).project(A.camera); sh.x = (v.x + 1) / 2; sh.y = (v.y + 1) / 2; sh.t = 0; sh.s = strength; }
+  function splash(x, z, hex, n) { // molten droplets arcing out and falling
+    for (let i = 0; i < n; i++) { const th = Math.random() * 6.2832, sp = rnd(1.2, 3.2);
+      emit(ADD, { x, y: 0.1, z, vx: Math.cos(th) * sp, vy: rnd(2.2, 4.2), vz: Math.sin(th) * sp, life: rnd(0.8, 1.3), c: C(i % 3 ? hex : 0xffe6a8), s0: rnd(0.06, 0.11), s1: 0.03, grav: 9, drag: 0.3, k: 1, str: 0.35 });
+    }
+  }
+  function arc(from, to, type) { // motion-graphic light swoosh along the move path
+    const [c1, c2] = PAL[type] || PAL.p, n = qty(26);
+    for (let i = 0; i <= n; i++) { const u = i / n, h = Math.sin(u * Math.PI) * 0.7;
+      emit(ADD, { x: from.x + (to.x - from.x) * u, y: 0.15 + h, z: from.z + (to.z - from.z) * u, vy: 0.1, life: 0.55, c: C(u < 0.5 ? c1 : c2), a: 0.7, s0: 0.11, s1: 0.01, k: 0, delay: u * 0.25 }); }
+  }
+  function wind(dt) { // drifting wisps and ash carried by the wind
+    st.windT = (st.windT || 0) + dt * 5 * P().fx;
+    while (st.windT > 1) { st.windT--;
+      const z = rnd(-7, 7), y = rnd(0, 2.2);
+      emit(ADD, { x: -9, y, z, vx: rnd(1.8, 3.2), vy: rnd(-0.05, 0.1), vz: rnd(-0.2, 0.2), life: rnd(4, 6), c: C(Math.random() < 0.6 ? 0xffb37a : 0xff7a3a), a: 0.18, s0: rnd(0.14, 0.24), s1: 0.08, k: 4 });
+      if (Math.random() < 0.6) emit(SMK, { x: rnd(-8, -3), y: rnd(0.2, 2.5), z: rnd(-6, 6), vx: rnd(0.8, 1.6), vy: rnd(-0.1, 0.1), life: rnd(4, 7), c: C(0x2a2024), a: 0.5, s0: 0.03, s1: 0.025, k: 2, spin: rnd(-3, 3) });
+    }
   }
   // signature 3D attack effect per piece type
   function signature(type, from, to) {
@@ -266,6 +290,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
   }
   function ambient(dt) {
     if (!P().living) return;
+    wind(dt);
     st.emberT += dt * 30 * P().fx * (calm() ? 0.5 : 1);
     while (st.emberT > 1) {
       st.emberT--;
@@ -403,7 +428,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
     M.bright = mat(BRIGHT_F, { tMap: { value: null }, uTx: { value: new T.Vector2() }, uThr: { value: 1 } });
     M.down = mat(DOWN_F, { tMap: { value: null }, uTx: { value: new T.Vector2() } });
     M.up = mat(UP_F, { tMap: { value: null }, tBase: { value: null }, uTx: { value: new T.Vector2() } });
-    M.comp = mat(COMP_F, { tScene: { value: null }, tBloom: { value: null }, uStr: { value: 0.7 } });
+    M.comp = mat(COMP_F, { tScene: { value: null }, tBloom: { value: null }, uStr: { value: 0.5 }, uSh: { value: { x: 0.5, y: 0.5, z: 0, w: 0 } }, uAsp: { value: 1 } });
     quad = new T.Mesh(new T.PlaneGeometry(2, 2), M.bright); quad.frustumCulled = false; qScene.add(quad);
   }
   function pass(m, target) { quad.material = m; A.renderer.setRenderTarget(target); raw(qScene, qCam); }
@@ -422,6 +447,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       for (let i = 1; i < 3; i++) { M.down.uniforms.tMap.value = b.d[i - 1].texture; M.down.uniforms.uTx.value.set(1 / b.d[i - 1].width, 1 / b.d[i - 1].height); pass(M.down, b.d[i]); }
       M.up.uniforms.tMap.value = b.d[2].texture; M.up.uniforms.tBase.value = b.d[1].texture; M.up.uniforms.uTx.value.set(1 / b.d[2].width, 1 / b.d[2].height); pass(M.up, b.u[1]);
       M.up.uniforms.tMap.value = b.u[1].texture; M.up.uniforms.tBase.value = b.d[0].texture; M.up.uniforms.uTx.value.set(1 / b.u[1].width, 1 / b.u[1].height); pass(M.up, b.u[0]);
+      M.comp.uniforms.uAsp.value = b.w / b.h; Object.assign(M.comp.uniforms.uSh.value, { x: sh.x, y: sh.y, z: sh.t * 0.9, w: sh.t < 0.6 ? sh.s * (1 - sh.t / 0.6) : 0 });
       M.comp.uniforms.tScene.value = b.scene.texture; M.comp.uniforms.tBloom.value = b.u[0].texture; pass(M.comp, null);
     } else { R.setRenderTarget(null); R.render(A.scene, Cm); }
     if (ox || oy) { Cm.position.x -= ox; Cm.position.y -= oy; Cm.updateMatrixWorld(); }
@@ -447,9 +473,10 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       const mv = camera(dt);
       const s1 = fadeRune(sel, st.sel, dt), s2 = fadeRune(chk, st.check, dt);
       if (fl.t < 1) { fl.t = Math.min(1, fl.t + dt / fl.dur); fl.light.intensity = fl.peak * (1 - fl.t) ** 2; needs = true; } else fl.light.intensity = 0;
+      if (sh.t < 0.6) { sh.t += dt; needs = true; }
       if (shakeAmt > 0) { shakeAmt = Math.max(0, shakeAmt - dt * 1.7); needs = true; }
       rim.material.uniforms.uI.value = 0.66 + 0.12 * Math.sin(now * 1.3);
-      uBoost.value = bloomOn() && B?.hdr !== false ? 1.6 : 1;
+      uBoost.value = bloomOn() && B?.hdr !== false ? 1.3 : 1;
       floaty(dt);
       flush(ADD); flush(SMK);
       needs = needs || mv || s1 || s2 || alive() || P().living || attract;
@@ -530,7 +557,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       const f = mv.__fx || (mv.__fx = { foot: 0, last: null, landed: false, boom: false });
       if (x < 0.02) { f.landed = false; f.boom = false; }
       const p = g.position;
-      if (!f.tilt) { f.tilt = true; f.start = g.position.clone(); const d = dest.clone().sub(g.position); const L = d.length() || 1; flt.gx = -d.z / L * 0.09; flt.gz = d.x / L * 0.09; }
+      if (!f.tilt) { f.tilt = true; f.start = g.position.clone(); arc(g.position, dest, type); const d = dest.clone().sub(g.position); const L = d.length() || 1; flt.gx = -d.z / L * 0.09; flt.gz = d.x / L * 0.09; }
       if (!f.last || f.last.distanceToSquared(p) > 0.004) { trail(p, type); (f.last ||= p.clone()).copy(p); }
       if (capture && !f.boom && Math.random() < 0.7) { const [c1, c2] = PAL[type] || PAL.p, th = Math.random() * 6.2832, r = rnd(0.2, 0.45);
         emit(ADD, { x: p.x + Math.cos(th) * r, y: rnd(0.1, 0.7), z: p.z + Math.sin(th) * r, vx: -Math.cos(th) * 0.5, vy: rnd(0.3, 0.9), vz: -Math.sin(th) * 0.5, life: rnd(0.5, 0.9), c: C(Math.random() < 0.5 ? c1 : c2), s0: rnd(0.08, 0.14), s1: 0.01, drag: 1.5, k: 4 }); }
@@ -539,7 +566,7 @@ gl_FragColor=vec4(s.rgb+b,clamp(s.a+dot(b,vec3(0.3,0.5,0.2)),0.0,1.0));
       if (x >= 1 && !f.landed) {
         f.landed = true;
         if (capture && !f.boom) { f.boom = true; captureBurst(cap || dest, type, foe?.userData?.t); signature(type, f.start || p, cap || dest); }
-        else land(dest, type, "rqk".includes(type));
+        else { land(dest, type, "rqk".includes(type)); if ("rqk".includes(type)) { shockAt(dest.x, dest.z, 0.5); splash(dest.x, dest.z, (PAL[type] || PAL.p)[0], qty(12)); } }
         flt.vx += (Math.random() - 0.5) * 0.7; flt.vz += (Math.random() - 0.5) * 0.7;
       }
       wake();
